@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Playground – Dashboard</title>
+<style>
+:root{--bg:#090d1c;--panel:#121a30;--panel2:#18233d;--ink:#f4f7ff;--muted:#a4b0ca;--line:#2a3655;--cyan:#66e4e8;--violet:#9c8cff;--pink:#ff8bb5;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 10% 0%,#1c2850 0,transparent 38%),radial-gradient(ellipse at 95% 25%,#26204b 0,transparent 35%),var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.shell{max-width:1180px;margin:auto;padding:26px 22px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.02em}
+.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#0b1224}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}
+button,.btn{font:inherit;font-size:12px;border:1px solid #394665;background:#17213a;color:#eaf0ff;border-radius:9px;padding:8px 12px;cursor:pointer;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--violet)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.stat{background:linear-gradient(160deg,#17213a,#10182b);border:1px solid #2b3859;border-radius:16px;padding:16px}
+.stat small{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.stat b{display:block;font-size:30px;margin-top:4px;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab{border-radius:99px;padding:8px 16px;font-size:13px}
+.tab.on{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b1224;border-color:transparent;font-weight:800}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.bar h2{margin:0;font-size:18px}
+input.q{font:inherit;font-size:13px;background:#0c1328;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-width:220px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;background:var(--panel)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:#16203a}
+.id{font-weight:800;color:var(--cyan)}
+.muted{color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:#23305a;color:#cfd8ff}
+.tag.play{background:#4a3a10;color:var(--warn)}
+.medal{font-size:16px}
+.empty{padding:34px;text-align:center;color:var(--muted)}
+.x{padding:4px 9px;font-size:11px}
+#gate{position:fixed;inset:0;background:#050816f2;display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+#gate.hide{display:none}
+.gbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:380px}
+.gbox h2{margin:0 0 6px}.gbox p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.gbox input{width:100%;font:inherit;background:#0c1328;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px}
+.gbox button{width:100%;margin-top:10px;padding:12px;font-weight:800;font-size:14px;background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b1224;border:0}
+#gerr{color:var(--bad);font-size:13px;min-height:20px;margin-top:6px;font-weight:600}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="gate"><div class="gbox">
+  <h2>🔒 Admin dashboard</h2><p>Enter the admin password to see player info and scores.</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="off">
+  <div id="gerr"></div>
+  <button id="enter">Open dashboard</button>
+</div></div>
+
+<div class="shell">
+  <header>
+    <div class="brand"><span class="mark">✦</span><span>DATA PLAYGROUND · DASHBOARD</span></div>
+    <div class="tools">
+      <span id="updated">–</span>
+      <label><input type="checkbox" id="auto" checked> auto-refresh</label>
+      <button id="refresh">↻ Refresh</button>
+      <a class="btn" href="Data_Playground_Landing_Page.html">← Games</a>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><small>Players</small><b id="s-players">0</b></div>
+    <div class="stat"><small>Games finished</small><b id="s-done">0</b></div>
+    <div class="stat"><small>In progress / abandoned</small><b id="s-prog">0</b></div>
+    <div class="stat"><small>Top total score</small><b id="s-top">–</b></div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab on" data-t="board">🏆 Leaderboard</button>
+    <button class="tab" data-t="players">🪪 Player info</button>
+    <button class="tab" data-t="scores">🎯 Scores</button>
+  </nav>
+
+  <section class="card" id="v-board"></section>
+  <section class="card" id="v-players" hidden></section>
+  <section class="card" id="v-scores" hidden></section>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+  var pw="", data=null, tab="board", timer=null, filter="";
+  try{pw=sessionStorage.getItem("dp.admin")||""}catch(e){}
+
+  function mmss(s){if(s==null)return"–";return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+
+  function load(){
+    return fetch("/api/admin/data",{headers:{"X-Admin-Password":pw}}).then(function(r){
+      if(r.status===401){throw new Error("bad")}
+      if(!r.ok)throw new Error("server");
+      return r.json();
+    }).then(function(d){data=d;render();$("updated").textContent="Updated "+new Date().toLocaleTimeString()});
+  }
+
+  function unlock(){
+    $("gerr").textContent="";
+    load().then(function(){
+      try{sessionStorage.setItem("dp.admin",pw)}catch(e){}
+      $("gate").classList.add("hide");start();
+    }).catch(function(e){
+      pw="";try{sessionStorage.removeItem("dp.admin")}catch(x){}
+      $("gerr").textContent=e.message==="bad"?"Incorrect password.":"Cannot reach the server. Is server.py running?";
+      $("gate").classList.remove("hide");
+    });
+  }
+  function start(){clearInterval(timer);timer=setInterval(function(){if($("auto").checked)load().catch(function(){})},8000)}
+
+  function totals(){
+    var t={};
+    data.players.forEach(function(p){t[p.player_id]={p:p,by:{},total:0,n:0}});
+    data.scores.forEach(function(s){
+      var r=t[s.player_id];if(!r)return;
+      r.by[s.game]=s;
+      if(s.score!==null){r.total+=s.score;r.n++}
+    });
+    return Object.keys(t).map(function(k){return t[k]});
+  }
+
+  function render(){
+    var T=totals(), done=data.scores.filter(function(s){return s.score!==null}).length;
+    $("s-players").textContent=data.players.length;
+    $("s-done").textContent=done;
+    $("s-prog").textContent=data.scores.length-done;
+    var top=T.reduce(function(m,r){return Math.max(m,r.total)},0);
+    $("s-top").textContent=T.length&&top>0?top:"–";
+    board(T);playersView();scoresView();
+  }
+
+  function cell(s){
+    if(!s)return'<span class="muted">–</span>';
+    if(s.score===null)return'<span class="tag play">playing</span>';
+    return s.score;
+  }
+
+  function board(T){
+    T=T.slice().sort(function(a,b){return b.total-a.total||b.n-a.n||a.p.player_id-b.p.player_id});
+    var medals=["🥇","🥈","🥉"];
+    var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Total of all finished games</span></div>';
+    if(!T.length){$("v-board").innerHTML=h+'<div class="empty">No players yet.</div>';return}
+    h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th>'+
+      data.games.map(function(g){return'<th class="num">'+esc(g)+'</th>'}).join("")+'<th class="num">Total</th></tr></thead><tbody>';
+    T.forEach(function(r,i){
+      h+='<tr><td>'+(r.total>0&&i<3?'<span class="medal">'+medals[i]+'</span>':i+1)+'</td><td class="id">'+r.p.player_id+'</td><td>'+esc(r.p.department)+'</td>'+
+        data.games.map(function(g){return'<td class="num">'+cell(r.by[g])+'</td>'}).join("")+
+        '<td class="num"><b>'+r.total+'</b></td></tr>';
+    });
+    $("v-board").innerHTML=h+'</tbody></table></div>';
+  }
+
+  function playersView(){
+    var list=data.players.filter(function(p){
+      var q=filter.toLowerCase();return!q||String(p.player_id).indexOf(q)>-1||p.email.toLowerCase().indexOf(q)>-1||p.department.toLowerCase().indexOf(q)>-1});
+    var h='<div class="bar"><h2>player_info <span class="muted" style="font-size:13px;font-weight:400">· '+list.length+' of '+data.players.length+'</span></h2>'+
+      '<input class="q" id="q" placeholder="Search ID, email or department" value="'+esc(filter)+'"></div>';
+    if(!list.length){$("v-players").innerHTML=h+'<div class="empty">No players found.</div>'}
+    else{
+      h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Email</th><th>Department</th><th>Registered</th><th class="num">Games played</th></tr></thead><tbody>';
+      list.forEach(function(p){
+        var n=data.scores.filter(function(s){return s.player_id===p.player_id}).length;
+        h+='<tr><td class="id">'+p.player_id+'</td><td>'+esc(p.email)+'</td><td>'+esc(p.department)+'</td><td class="muted">'+esc(p.registered_at)+'</td><td class="num">'+n+' / '+data.games.length+'</td></tr>';
+      });
+      $("v-players").innerHTML=h+'</tbody></table></div>';
+    }
+    var q=$("q");
+    if(q){q.oninput=function(){filter=q.value;var pos=q.selectionStart;playersView();var n=$("q");n.focus();n.setSelectionRange(pos,pos)}}
+  }
+
+  function scoresView(){
+    var h='<div class="bar"><h2>scores <span class="muted" style="font-size:13px;font-weight:400">· '+data.scores.length+' rows</span></h2></div>';
+    if(!data.scores.length){$("v-scores").innerHTML=h+'<div class="empty">No games played yet.</div>';return}
+    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Game</th><th class="num">Score</th><th class="num">Time</th><th>Started</th><th>Finished</th><th></th></tr></thead><tbody>';
+    data.scores.forEach(function(s){
+      h+='<tr><td class="id">'+s.player_id+'</td><td>'+esc(s.game)+'</td><td class="num">'+cell(s)+'</td><td class="num">'+mmss(s.time_played_sec)+'</td>'+
+        '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td>'+
+        '<td><button class="x" data-pid="'+s.player_id+'" data-game="'+esc(s.game)+'" title="Delete this entry so the player can play this game again">Allow replay</button></td></tr>';
+    });
+    $("v-scores").innerHTML=h+'</tbody></table></div>';
+    Array.prototype.forEach.call($("v-scores").querySelectorAll(".x"),function(b){
+      b.onclick=function(){
+        if(!confirm("Delete the entry of player "+b.dataset.pid+" for “"+b.dataset.game+"”? They will be able to play it again."))return;
+        fetch("/api/admin/delete_score",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Password":pw},
+          body:JSON.stringify({player_id:b.dataset.pid,game:b.dataset.game})}).then(load);
+      };
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(function(b){
+    b.onclick=function(){
+      tab=b.dataset.t;
+      document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===b)});
+      ["board","players","scores"].forEach(function(t){$("v-"+t).hidden=t!==tab});
+    };
+  });
+  $("refresh").onclick=function(){load().catch(function(){})};
+  $("enter").onclick=function(){pw=$("pw").value;unlock()};
+  $("pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("enter").click()});
+  if(pw)unlock();else $("pw").focus();
+})();
+</script>
+</body>
+</html>

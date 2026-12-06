@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data Word Hunt</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7fb;--card:#fff;--ink:#1b1f2a;--mut:#667085;--line:#d9dde7;--acc:#4f46e5;
+--SQL:#3b82f6;--BI:#f59e0b;--DS:#10b981;--AI:#a855f7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:560px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative}
+h1{font-size:20px;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stats{display:flex;gap:8px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:700;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+.pill small{display:block;font-size:10px;color:var(--mut);font-weight:600;text-transform:uppercase}
+.pill.low{color:#ef4444;border-color:#ef4444}
+#grid{--s:min(92vw,532px);width:var(--s);max-width:100%;display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(13px,4.2vw,22px);border-radius:8px;cursor:pointer}
+.c.sel{background:var(--acc);color:#fff}
+.c.f{color:#fff}
+.c.f.SQL{background:var(--SQL)}.c.f.BI{background:var(--BI)}.c.f.DS{background:var(--DS)}.c.f.AI{background:var(--AI)}
+#words{display:flex;flex-wrap:wrap;gap:6px}
+.w{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:flex;gap:6px;align-items:center}
+.w i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.w.done{opacity:.45;text-decoration:line-through}
+.SQLd{background:var(--SQL)}.BId{background:var(--BI)}.DSd{background:var(--DS)}.AId{background:var(--AI)}
+.legend{font-size:12px;color:var(--mut)}
+#ov{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:14px;z-index:5}
+#ov.hide{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;margin-top:30px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.panel h2{margin:0;font-size:22px}
+.panel p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+button{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--mut);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:11px;color:var(--mut);text-transform:uppercase}
+tr.me td{font-weight:800;color:var(--acc)}
+.row{display:flex;gap:8px}.row button{flex:1}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>🔎 Data Word Hunt</h1>
+    <div class="stats">
+      <div class="pill" id="sc"><small>Found</small><span>0/9</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>10:00</span></div>
+    </div>
+  </div>
+  <div id="grid"></div>
+  <div id="words"></div>
+  <div class="legend">Drag across letters in any direction, including backwards and diagonals.</div>
+
+  <div id="ov"><div class="panel" id="panel"></div></div>
+</main>
+<script src="game-common.js"></script>
+<script>
+GameCommon.init({
+ "game": "Data Word Hunt",
+ "video": "videos/data-word-hunt.mp4",
+ "scoreLabel": "Words found",
+ "rules": [
+  "<b>9 words</b> from our tools and apps are hidden in the letter grid. The list below the grid shows what to find.",
+  "Drag across letters in a straight line, in <b>any direction</b>: across, down, diagonal, or backwards.",
+  "A found word lights up in the grid and is crossed off the list.",
+  "Find as many as you can within <b>10 minutes</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
+ ]
+});
+const N=12, DUR=600000;
+const WORDS=[["PROFICY","PROFICY"],["SHAREPOINT","SHAREPOINT"],["RULES","RULES"],["ACTIONPLAN","ACTION PLAN"],["TABLE","TABLE"],["COPILOT","COPILOT"],["SECURITY","SECURITY"],["ROUT","ROUT"],["ACTIVITIES","ACTIVITIES"]];
+const COLORS=["SQL","BI","DS","AI"];
+const DIRS=[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let grid,words,placed,found,board=[],state="idle",endAt=0,lastFind=0,startAt=0,name="",timer;
+let sel=[],start=null;
+
+function build(){
+  words=[];
+  WORDS.forEach(([w,label],i)=>words.push({w,label,cat:COLORS[i%4]}));
+  let ok=false;
+  for(let attempt=0;attempt<30&&!ok;attempt++){
+    grid=Array.from({length:N},()=>Array(N).fill(""));
+    placed={};ok=true;
+    for(const o of [...words].sort((a,b)=>b.w.length-a.w.length)){
+      let done=false;
+      for(let t=0;t<300&&!done;t++){
+        const [dr,dc]=DIRS[rnd(8)],r=rnd(N),c=rnd(N),er=r+dr*(o.w.length-1),ec=c+dc*(o.w.length-1);
+        if(er<0||er>=N||ec<0||ec>=N)continue;
+        let fit=true;
+        for(let i=0;i<o.w.length;i++){const g=grid[r+dr*i][c+dc*i];if(g&&g!==o.w[i]){fit=false;break}}
+        if(!fit)continue;
+        for(let i=0;i<o.w.length;i++)grid[r+dr*i][c+dc*i]=o.w[i];
+        placed[o.w]=o;done=true;
+      }
+      if(!done){ok=false;break}
+    }
+  }
+  const L="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!grid[r][c])grid[r][c]=L[rnd(26)];
+  found=new Map();
+  draw();
+}
+
+function draw(){
+  const g=document.getElementById("grid");g.innerHTML="";
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const d=document.createElement("div");d.className="c";d.dataset.r=r;d.dataset.c=c;d.textContent=grid[r][c];g.appendChild(d);
+  }
+  for(const [w,cells] of found){const cat=placed[w].cat;cells.forEach(([r,c])=>{const e=cellEl(r,c);e.classList.add("f",cat)})}
+  const wl=document.getElementById("words");wl.innerHTML="";
+  words.forEach(o=>{const s=document.createElement("span");s.className="w"+(found.has(o.w)?" done":"");s.innerHTML=`<i class="${o.cat}d"></i>${o.label}`;wl.appendChild(s)});
+  hud();
+}
+const cellEl=(r,c)=>document.getElementById("grid").children[r*N+c];
+
+function hud(){
+  document.querySelector("#sc span").textContent=found.size+"/"+words.length;
+  const left=state==="play"?Math.max(0,endAt-Date.now()):DUR;
+  const s=Math.ceil(left/1000);
+  const tm=document.getElementById("tm");
+  tm.querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  tm.classList.toggle("low",state==="play"&&s<=15);
+}
+
+/* selection */
+const grd=document.getElementById("grid");
+function pos(e){const el=document.elementFromPoint(e.clientX,e.clientY);if(el&&el.dataset&&el.dataset.r!==undefined)return[+el.dataset.r,+el.dataset.c];return null}
+function paintSel(){
+  document.querySelectorAll(".c.sel").forEach(e=>e.classList.remove("sel"));
+  sel.forEach(([r,c])=>cellEl(r,c).classList.add("sel"));
+}
+grd.addEventListener("pointerdown",e=>{
+  if(state!=="play")return;
+  const p=pos(e);if(!p)return;
+  start=p;sel=[p];paintSel();
+  try{grd.setPointerCapture(e.pointerId)}catch(_){}
+});
+grd.addEventListener("pointermove",e=>{
+  if(!start||state!=="play")return;
+  const p=pos(e);if(!p)return;
+  const dr=p[0]-start[0],dc=p[1]-start[1];
+  if(dr===0||dc===0||Math.abs(dr)===Math.abs(dc)){
+    const n=Math.max(Math.abs(dr),Math.abs(dc)),sr=Math.sign(dr),sc=Math.sign(dc);
+    sel=[];for(let i=0;i<=n;i++)sel.push([start[0]+sr*i,start[1]+sc*i]);
+    paintSel();
+  }
+});
+function release(){
+  if(!start)return;
+  const str=sel.map(([r,c])=>grid[r][c]).join(""),rev=[...str].reverse().join("");
+  const hit=words.find(o=>!found.has(o.w)&&(o.w===str||o.w===rev));
+  start=null;
+  if(hit&&state==="play"){
+    found.set(hit.w,sel.slice());lastFind=Date.now()-startAt;
+    sel=[];draw();
+    if(found.size===words.length)finish();
+  }else{sel=[];paintSel()}
+}
+grd.addEventListener("pointerup",release);
+grd.addEventListener("pointercancel",release);
+
+/* game flow */
+function tick(){
+  hud();
+  if(Date.now()>=endAt)finish();
+}
+function play(){
+  name=GameCommon.id;
+  state="play";found=new Map();sel=[];start=null;lastFind=0;draw();
+  startAt=Date.now();endAt=startAt+DUR;
+  document.getElementById("ov").classList.add("hide");
+  clearInterval(timer);timer=setInterval(tick,200);hud();
+}
+function finish(){
+  if(state!=="play")return;
+  state="over";clearInterval(timer);hud();
+  board.push({name,n:found.size,t:lastFind});
+  board.sort((a,b)=>b.n-a.n||a.t-b.t);
+  showPanel(true);GameCommon.end(found.size,found.size+" / "+words.length);
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function table(){
+  if(!board.length)return"";
+  const fmt=t=>t?(t/1000).toFixed(1)+"s":"–";
+  return `<table><tr><th>#</th><th>Player</th><th>Words</th><th>Last find</th></tr>`+
+   board.map((b,i)=>`<tr class="${state==="over"&&b.name===name&&b.n===found.size&&b.t===lastFind?"me":""}"><td>${i===0?"🏆":i+1}</td><td>${esc(b.name)}</td><td>${b.n}/${words.length}</td><td>${fmt(b.t)}</td></tr>`).join("")+`</table>`;
+}
+function showPanel(over){
+  const p=document.getElementById("panel");
+  if(over){
+    const w=board[0];
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>You found <b>${found.size}</b> of ${words.length} words. Leader: <b>${esc(w.name)}</b> with ${w.n}. Ties are broken by whoever found their last word faster.</p>${table()}
+    <div class="row"><button id="go">Next player ▶</button></div>
+    <div class="row"><button class="alt" id="nw">🏠 Return home</button></div>`;
+  }else{
+    p.innerHTML=`<h2>Find the hidden words</h2><p>9 words from our tools and apps are hidden in the grid. You have <b>10 minutes</b>. Most words wins.</p>
+    <button id="go">Start ▶</button>${table()}`;
+  }
+  document.getElementById("go").onclick=()=>GameCommon.begin(play);
+  const nw=document.getElementById("nw");
+  if(nw)nw.onclick=()=>GameCommon.goHome();
+  document.getElementById("ov").classList.remove("hide");
+}
+build();showPanel(false);
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Emoji Decoder</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7fb;--card:#fff;--ink:#1b1f2a;--mut:#667085;--line:#d9dde7;--acc:#4f46e5;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:560px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative;min-height:100vh}
+h1{font-size:20px;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stats{display:flex;gap:6px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-weight:700;font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
+.pill small{display:block;font-size:10px;color:var(--mut);font-weight:600;text-transform:uppercase}
+.pill.low{color:#ef4444;border-color:#ef4444}
+#stage{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 12px;text-align:center}
+#emo{font-size:clamp(54px,18vw,92px);line-height:1.1;letter-spacing:.05em}
+#hint{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+#fb{height:22px;text-align:center;font-weight:800}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#opts button{background:var(--card);color:var(--ink);border:2px solid var(--line);padding:18px 8px;font-size:15px}
+#opts button.ok{background:#22c55e;border-color:#22c55e;color:#fff}
+#opts button.no{background:#ef4444;border-color:#ef4444;color:#fff}
+#opts button small{color:var(--mut);margin-right:6px}
+.legend{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+#ov{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:14px;z-index:5}
+#ov.hide{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;margin-top:30px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.panel h2{margin:0;font-size:22px}.panel p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+button{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--mut);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:11px;color:var(--mut);text-transform:uppercase}
+tr.me td{font-weight:800;color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>🧩 Emoji Decoder</h1>
+    <div class="stats">
+      <div class="pill"><small>Score</small><span id="sc">0</span></div>
+      <div class="pill"><small>Streak</small><span id="st">0</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
+    </div>
+  </div>
+  <div id="stage"><div id="emo">🧠🕸️</div></div>
+  <div id="fb"></div>
+  <div id="opts"></div>
+  <div class="legend"><span>Pick the tech term the emoji describes. Keys 1–4 work too.</span><button class="alt" id="skip">Skip −2</button></div>
+  <div id="ov"><div class="panel" id="panel"></div></div>
+</main>
+<script src="game-common.js"></script>
+<script>
+GameCommon.init({
+ "game": "Emoji Decoder",
+ "video": "videos/emoji-decoder.mp4",
+ "scoreLabel": "Score",
+ "rules": [
+  "Each emoji puzzle describes a term from our tools and apps.",
+  "Pick the right answer from 4 options (keys 1–4 work too). You have <b>2 minutes</b>.",
+  "<b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus.",
+  "<b>−3</b> for a wrong answer, <b>−2</b> for skipping."
+ ]
+});
+const DUR=120000;
+const P=[
+["TABLE","🪑🍽️"],["MY ROUTES","🙋🛣️"],["OFFICE 365","🏢3️⃣6️⃣5️⃣"],["PYTHON","🐍"],["SQL","🗄️💬"],
+["DATA LAKE","💾🏞️"],["QUERY","❓🗃️"],["CHAT BOT","💬🤖"],["AGENT","🕵️"],["MERGE","🔀"],
+["DEFECT","🐞🔧"],["LOGS","🪵📝"],["HISTORY","📜⏳"],["ALARMS","🚨🔔"],["ANALYSIS","🔬📈"],
+["SLICER / FILTER","🔪🔍"],["OUTLIER","🐑⚫"],["LIST","☑️📃"],["SETTING","⚙️🎚️"],["POWER APP","⚡📱"]];
+const rnd=n=>Math.floor(Math.random()*n);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const $=id=>document.getElementById(id);
+let state="idle",queue=[],cur=null,lock=false,score=0,streak=0,right=0,wrong=0,skipped=0,name="",board=[],last=null,startAt=0,endAt=0,qAt=0,timer;
+
+function hud(){
+  $("sc").textContent=score;$("st").textContent=streak;
+  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):120;
+  $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  $("tm").classList.toggle("low",state==="play"&&s<=15);
+}
+function next(){
+  if(!queue.length)queue=shuf([...P]);
+  cur=queue.pop();lock=false;qAt=Date.now();
+  const d=shuf(P.filter(p=>p[0]!==cur[0])).slice(0,3);
+  const opts=shuf([cur,...d]);
+  $("emo").textContent=cur[1];$("fb").textContent="";
+  const o=$("opts");o.innerHTML="";
+  opts.forEach((p,i)=>{const b=document.createElement("button");b.innerHTML=`<small>${i+1}</small>${p[0]}`;b.dataset.a=p[0];b.onclick=()=>pick(p[0],b);o.appendChild(b)});
+}
+function fb(t,c){const f=$("fb");f.textContent=t;f.style.color=c}
+function pick(a,btn){
+  if(state!=="play"||lock)return;lock=true;
+  const ok=a===cur[0];
+  if(ok){
+    const sp=Math.max(0,5-Math.floor((Date.now()-qAt)/1000)),sb=Math.min(streak,5),g=10+sp+sb;
+    score+=g;right++;streak++;btn.classList.add("ok");fb(`+${g}  🔥${streak}`,"#22c55e");
+  }else{
+    score=Math.max(0,score-3);wrong++;streak=0;btn.classList.add("no");fb(`Wrong −3 · it was ${cur[0]}`,"#ef4444");
+    [...$("opts").children].forEach(b=>{if(b.dataset.a===cur[0])b.classList.add("ok")});
+  }
+  hud();setTimeout(()=>{if(state==="play")next()},ok?350:900);
+}
+$("skip").onclick=()=>{if(state!=="play"||lock)return;score=Math.max(0,score-2);skipped++;streak=0;hud();next()};
+addEventListener("keydown",e=>{const i="1234".indexOf(e.key);if(i>-1&&state==="play"&&$("opts").children[i])$("opts").children[i].click()});
+
+function play(){
+  name=GameCommon.id;
+  score=streak=right=wrong=skipped=0;state="play";startAt=Date.now();endAt=startAt+DUR;
+  $("ov").classList.add("hide");next();hud();
+  clearInterval(timer);timer=setInterval(()=>{hud();if(Date.now()>=endAt)finish()},200);
+}
+function finish(){
+  if(state!=="play")return;
+  state="over";clearInterval(timer);hud();
+  const tot=right+wrong;
+  last={name,score,right,acc:tot?Math.round(right/tot*100):0};
+  board.push(last);board.sort((a,b)=>b.score-a.score||b.right-a.right);
+  panel(true);GameCommon.end(score);
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function table(){
+  if(!board.length)return"";
+  return `<table><tr><th>#</th><th>Player</th><th>Score</th><th>Decoded</th><th>Acc.</th></tr>`+
+  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${i?i+1:"🏆"}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
+}
+function panel(over){
+  const p=$("panel");
+  if(over){
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} decoded · ${wrong} wrong · ${skipped} skipped. Leader: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    <button id="go">Next player ▶</button>
+    <button class="alt" id="rs">🏠 Return home</button>`;
+    $("rs").onclick=()=>GameCommon.goHome();
+  }else{
+    p.innerHTML=`<h2>Decode the emoji!</h2><p>Each emoji puzzle describes a term from our tools and apps. Pick the right answer. 2 minutes, highest score wins.</p>
+    <p><b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus · <b>−3</b> wrong · <b>−2</b> skip.</p>
+    <button id="go">Start ▶</button>${table()}`;
+  }
+  $("go").onclick=()=>GameCommon.begin(play);$("ov").classList.remove("hide");
+}
+panel(false);
+</script>
+</body>
+</html>
