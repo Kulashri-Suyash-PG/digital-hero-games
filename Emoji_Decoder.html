@@ -73,10 +73,20 @@ GameCommon.init({
 });
 const DUR=120000;
 const P=[
-["TABLE","🪑🍽️"],["MY ROUTES","🙋🛣️"],["OFFICE 365","🏢3️⃣6️⃣5️⃣"],["PYTHON","🐍"],["SQL","🗄️💬"],
-["DATA LAKE","💾🏞️"],["QUERY","❓🗃️"],["CHAT BOT","💬🤖"],["AGENT","🕵️"],["MERGE","🔀"],
-["DEFECT","🐞🔧"],["LOGS","🪵📝"],["HISTORY","📜⏳"],["ALARMS","🚨🔔"],["ANALYSIS","🔬📈"],
-["SLICER / FILTER","🔪🔍"],["OUTLIER","🐑⚫"],["LIST","☑️📃"],["SETTING","⚙️🎚️"],["POWER APP","⚡📱"]];
+/* Microsoft 365 */
+["OFFICE 365","🏢3️⃣6️⃣5️⃣"],["SHAREPOINT","📂🤝"],["POWER APP","⚡📱"],["POWER BI","📊⚡"],["POWER AUTOMATE","⚙️🔁"],["MICROSOFT FORMS","📝✅"],
+/* PDP */
+["PDP","🏭🖥️"],["ACTION PLAN","🎯📝"],["DMS KPI","📏📈"],["SAFETY TRIGGER","🦺⚠️"],
+/* SQL */
+["SQL","🗄️💬"],["TABLE","🪑🍽️"],["QUERY","❓🗃️"],["DATABASE","🛢️"],["JOIN","🔗🗂️"],["DATA LAKE","💾🏞️"],["PYTHON","🐍"],
+/* Data Science */
+["MACHINE LEARNING","🤖📚"],["DEEP LEARNING","🧠🕸️"],["ALGORITHM","🧮➡️"],["PREDICTION","🔮📈"],["ANALYSIS","🔬📈"],
+/* Copilot & Agentic AI */
+["COPILOT","🧑‍✈️✨"],["CHAT BOT","💬🤖"],["AGENT","🕵️"],
+/* Cyber Security */
+["PHISHING","🎣📧"],["MALWARE","🦠💻"],["RANSOMWARE","🔒💰"],["HACKING","🥷💻"],["ENCRYPTION","🔐🔢"],["AUTHENTICATION","🪪👆"],["FIREWALL","🧱🔥"],["PRIVACY","🕶️🤫"],["PASSWORDS","🔑✳️"],["CYBER HYGIENE","🧼💻"],
+/* My Proficy */
+["PROFICY","📡⚙️"],["MY ROUTES","🙋🛣️"],["LOGS","🪵📝"],["HISTORY","📜⏳"],["ALARMS","🚨🔔"]];
 const rnd=n=>Math.floor(Math.random()*n);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const $=id=>document.getElementById(id);

@@ -7,13 +7,13 @@
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f6f7fb;--card:#fff;--ink:#1b1f2a;--mut:#667085;--line:#d9dde7;--acc:#4f46e5;
---SQL:#3b82f6;--BI:#d97706;--DS:#059669;--AI:#9333ea;color-scheme:light}
+--PRO:#059669;--PDP:#9333ea;--SQL:#3b82f6;--M365:#d97706;--COP:#db2777;--DSC:#0891b2;--CYB:#64748b;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:560px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative;min-height:100vh}
+main{width:100%;max-width:1100px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative;min-height:100vh}
 h1{font-size:20px;margin:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .stats{display:flex;gap:6px}
@@ -26,8 +26,8 @@ h1{font-size:20px;margin:0}
 .it.tgt{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 28%,transparent)}
 #fb{position:absolute;left:0;right:0;top:8px;text-align:center;font-weight:800;font-size:18px;pointer-events:none;opacity:0;transition:opacity .4s}
 #fb.on{opacity:1;transition:none}
-#bk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-#bk button{padding:16px 4px;font-size:15px;color:#fff;display:flex;flex-direction:column;gap:2px;align-items:center}
+#bk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+#bk button{padding:14px 4px;font-size:14px;text-align:center;line-height:1.2;color:#fff;display:flex;flex-direction:column;gap:2px;align-items:center}
 #bk button small{font-weight:600;opacity:.8;font-size:11px}
 #bk button.ok{outline:4px solid #22c55e}#bk button.no{outline:4px solid #ef4444}
 .legend{font-size:12px;color:var(--mut)}
@@ -43,6 +43,7 @@ td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
 th{font-size:11px;color:var(--mut);text-transform:uppercase}
 tr.me td{font-weight:800;color:var(--acc)}
 .row{display:flex;gap:8px}.row button{flex:1}
+@media(max-width:760px){#bk{grid-template-columns:repeat(4,1fr)}#bk button{font-size:12px;padding:12px 2px}}
 </style>
 </head>
 <body>
@@ -57,7 +58,7 @@ tr.me td{font-weight:800;color:var(--acc)}
   </div>
   <div id="field"><div id="fb"></div></div>
   <div id="bk"></div>
-  <div class="legend">Sort the lowest (highlighted) term into its bucket before it hits the red line. Tap a bucket or press 1–4.</div>
+  <div class="legend">Sort the lowest (highlighted) term into its bucket before it hits the red line. Tap a bucket or press 1–7.</div>
   <div id="ov"><div class="panel" id="panel"></div></div>
 </main>
 <script src="game-common.js"></script>
@@ -68,18 +69,21 @@ GameCommon.init({
  "scoreLabel": "Score",
  "rules": [
   "Tech terms <b>fall from the top</b> and speed up over <b>2 minutes</b>.",
-  "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL &amp; Data or Microsoft 365</b> before it hits the red line. Tap a bucket or press keys 1–4.",
+  "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL &amp; Data, Microsoft 365, Copilot &amp; Agentic AI, Data Science or Cyber Security</b> before it hits the red line. Tap a bucket or press keys 1–7.",
   "<b>+10</b> per correct sort, plus a streak bonus of up to +10.",
   "<b>−5</b> for a wrong sort or a missed term."
  ]
 });
 const DUR=120000;
-const CATS=[["DS","My Proficy"],["AI","PDP"],["SQL","SQL & Data"],["BI","Microsoft 365"]];
+const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL & Data"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
 const POOL={
- DS:["PROFICY","MY ROUTES","ROUT","ACTIVITIES","ALARMS","HISTORY","LOGS","SETTING"],
- AI:["ACTION PLAN","RULES","DEFECT","ANALYSIS","LIST"],
- SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","OUTLIER"],
- BI:["SHAREPOINT","COPILOT","OFFICE 365","POWER APP","CHAT BOT","AGENT","SLICER / FILTER","SECURITY"]};
+ PRO:["PROFICY","MY ROUTES","ROUT","ACTIVITIES","ALARMS","HISTORY","LOGS","SETTING"],
+ PDP:["ACTION PLAN","RULES","DEFECT","ANALYSIS","LIST","DMS KPI","SHIFT DDS","SAFETY TRIGGER"],
+ SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","OUTLIER","JOIN","DATABASE"],
+ M365:["SHAREPOINT","OFFICE 365","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
+ COP:["COPILOT","CHAT BOT","AGENT"],
+ DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL"],
+ CYB:["PHISHING","MALWARE","RANSOMWARE","HACKING","ENCRYPTION","AUTHENTICATION","FIREWALL","PRIVACY","PASSWORDS","CYBER HYGIENE"]};
 const FLAT=Object.entries(POOL).flatMap(([c,a])=>a.map(t=>({t,c})));
 const rnd=n=>Math.floor(Math.random()*n);
 const $=id=>document.getElementById(id);
@@ -88,7 +92,7 @@ let startAt=0,endAt=0,lastT=0,spawnT=0,lane=0,raf=0,fbT;
 
 const bk=$("bk");
 CATS.forEach(([k,l],i)=>{const b=document.createElement("button");b.style.background=`var(--${k})`;b.innerHTML=`${l}<small>${i+1}</small>`;b.onclick=()=>answer(k,b);bk.appendChild(b)});
-addEventListener("keydown",e=>{const i="1234".indexOf(e.key);if(i>-1&&state==="play")answer(CATS[i][0],bk.children[i])});
+addEventListener("keydown",e=>{const i="1234567".indexOf(e.key);if(i>-1&&state==="play")answer(CATS[i][0],bk.children[i])});
 
 function hud(){
   $("sc").textContent=score;$("st").textContent=streak;
@@ -99,9 +103,11 @@ function hud(){
 function say(t,col){const f=$("fb");f.textContent=t;f.style.color=col;f.classList.add("on");clearTimeout(fbT);fbT=setTimeout(()=>f.classList.remove("on"),50)}
 function spawn(){
   let p,tries=0;do{p=FLAT[rnd(FLAT.length)];tries++}while(items.some(i=>i.t===p.t)&&tries<20);
-  lane=(lane+1+rnd(2))%3;
-  const el=document.createElement("div");el.className="it";el.textContent=p.t;el.style.left=[22,50,78][lane]+"%";el.style.top="-40px";
-  $("field").appendChild(el);items.push({...p,y:-40,el});
+  lane=(lane+1+rnd(4))%5;
+  const el=document.createElement("div");el.className="it";el.textContent=p.t;el.style.top="-40px";
+  const F=$("field");F.appendChild(el);
+  const W=F.clientWidth,w=el.offsetWidth,x=Math.min(Math.max([10,30,50,70,90][lane]/100*W,w/2+6),W-w/2-6);
+  el.style.left=x+"px";items.push({...p,y:-40,el});
 }
 function mark(){items.forEach((i,n)=>i.el.classList.toggle("tgt",n===0))}
 function loop(ts){
@@ -153,7 +159,7 @@ function panel(over){
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();
   }else{
-    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall from the top and speed up. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL &amp; Data</b> or <b>Microsoft 365</b>. 2 minutes, highest score wins.</p>
+    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall from the top and speed up. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL &amp; Data</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 2 minutes, highest score wins.</p>
     <p><b>+10</b> per correct sort, plus a streak bonus up to +10 · <b>−5</b> for a wrong sort or a missed term.</p>
     <button id="go">Start ▶</button>${table()}`;
   }

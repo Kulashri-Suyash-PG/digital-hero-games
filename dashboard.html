@@ -142,20 +142,32 @@ tr:hover td{background:#16203a}
     if(s.score===null)return'<span class="tag play">playing</span>';
     return s.score;
   }
+  function rbtn(pid,game,label){
+    return' <button class="x" data-pid="'+pid+'" data-game="'+esc(game)+'" title="Reset this player\'s score for this game so they can play it again">'+label+'</button>';
+  }
+  function bindReset(root){
+    Array.prototype.forEach.call(root.querySelectorAll(".x"),function(b){
+      b.onclick=function(){
+        if(!confirm("Reset the score of player "+b.dataset.pid+" for “"+b.dataset.game+"”? The score is deleted and they can play this game again."))return;
+        fetch("/api/admin/delete_score",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Password":pw},
+          body:JSON.stringify({player_id:b.dataset.pid,game:b.dataset.game})}).then(load);
+      };
+    });
+  }
 
   function board(T){
     T=T.slice().sort(function(a,b){return b.total-a.total||b.n-a.n||a.p.player_id-b.p.player_id});
     var medals=["🥇","🥈","🥉"];
-    var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Total of all finished games</span></div>';
+    var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Total of all finished games · use ↺ Reset to clear a single score</span></div>';
     if(!T.length){$("v-board").innerHTML=h+'<div class="empty">No players yet.</div>';return}
     h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th>'+
       data.games.map(function(g){return'<th class="num">'+esc(g)+'</th>'}).join("")+'<th class="num">Total</th></tr></thead><tbody>';
     T.forEach(function(r,i){
       h+='<tr><td>'+(r.total>0&&i<3?'<span class="medal">'+medals[i]+'</span>':i+1)+'</td><td class="id">'+r.p.player_id+'</td><td>'+esc(r.p.department)+'</td>'+
-        data.games.map(function(g){return'<td class="num">'+cell(r.by[g])+'</td>'}).join("")+
+        data.games.map(function(g){return'<td class="num">'+cell(r.by[g])+(r.by[g]?rbtn(r.p.player_id,g,"↺ Reset"):"")+'</td>'}).join("")+
         '<td class="num"><b>'+r.total+'</b></td></tr>';
     });
-    $("v-board").innerHTML=h+'</tbody></table></div>';
+    $("v-board").innerHTML=h+'</tbody></table></div>';bindReset($("v-board"));
   }
 
   function playersView(){
@@ -183,16 +195,10 @@ tr:hover td{background:#16203a}
     data.scores.forEach(function(s){
       h+='<tr><td class="id">'+s.player_id+'</td><td>'+esc(s.game)+'</td><td class="num">'+cell(s)+'</td><td class="num">'+mmss(s.time_played_sec)+'</td>'+
         '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td>'+
-        '<td><button class="x" data-pid="'+s.player_id+'" data-game="'+esc(s.game)+'" title="Delete this entry so the player can play this game again">Allow replay</button></td></tr>';
+        '<td>'+rbtn(s.player_id,s.game,"↺ Reset score")+'</td></tr>';
     });
     $("v-scores").innerHTML=h+'</tbody></table></div>';
-    Array.prototype.forEach.call($("v-scores").querySelectorAll(".x"),function(b){
-      b.onclick=function(){
-        if(!confirm("Delete the entry of player "+b.dataset.pid+" for “"+b.dataset.game+"”? They will be able to play it again."))return;
-        fetch("/api/admin/delete_score",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Password":pw},
-          body:JSON.stringify({player_id:b.dataset.pid,game:b.dataset.game})}).then(load);
-      };
-    });
+    bindReset($("v-scores"));
   }
 
   document.querySelectorAll(".tab").forEach(function(b){
