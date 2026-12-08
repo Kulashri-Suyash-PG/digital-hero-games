@@ -6,6 +6,7 @@
 
      GameCommon.init({ game, rules, video, scoreLabel })
      GameCommon.begin(startFn)  -> Player ID popup -> rules + video popup -> startFn()
+     GameCommon.progress(score) -> tell the server the LATEST score (call whenever the score changes)
      GameCommon.end(score)      -> result popup (score + time played), saves the score
      GameCommon.goHome()        -> back to the landing page
 
@@ -28,7 +29,7 @@
 
   var XLSX_SRC = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   var cfg = { game: "Game", rules: [], video: "", scoreLabel: "Score" };
-  var session = null, xlsxPromise = null, busy = false;
+  var session = null, xlsxPromise = null, busy = false, beat = null;
 
   var esc = function (s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -168,6 +169,30 @@
     });
   }
 
+  /* ------------------------------------------------------------------ live score saving */
+  /* While a game is open the latest score is sent to the server every few seconds, and once more
+     (final) when the window is closed, so a player who leaves early still shows their last score. */
+  function progressBody(final) {
+    var b = { player_id: session.id, game: session.game, time_played_sec: Math.max(0, Math.round((Date.now() - session.at) / 1000)), final: !!final };
+    if (session.score != null && isFinite(session.score)) b.score = session.score;
+    return b;
+  }
+  function sendProgress(final) {
+    if (!session || location.protocol === "file:") return;
+    var body = JSON.stringify(progressBody(final));
+    try {
+      if (final && navigator.sendBeacon && navigator.sendBeacon("/api/progress", new Blob([body], { type: "application/json" }))) return;
+    } catch (e) {}
+    try { fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+  function stopBeat() { if (beat) { clearInterval(beat); beat = null; } }
+  function progress(score) {
+    if (!session) return;
+    var n = Number(score);
+    if (isFinite(n)) session.score = n;
+  }
+  window.addEventListener("pagehide", function () { if (session) sendProgress(true); });
+
   /* ------------------------------------------------------------------ public API (games) */
   async function begin(startFn) {
     if (busy) return;
@@ -186,7 +211,10 @@
       }
       r.ov.remove();
       api.id = id;
-      session = { id: id, game: cfg.game, at: Date.now() };
+      session = { id: id, game: cfg.game, at: Date.now(), score: null };
+      stopBeat();
+      sendProgress(false);
+      beat = setInterval(function () { sendProgress(false); }, 5000);
       startFn();
     } finally {
       busy = false;
@@ -197,6 +225,7 @@
     if (!session) return;
     var s = session;
     session = null;
+    stopBeat();
     var secs = Math.max(0, Math.round((Date.now() - s.at) / 1000));
     var ov = modal(
       "<h2>🏁 Game complete</h2>" +
@@ -378,7 +407,7 @@
   }
 
   var api = {
-    init: init, begin: begin, end: end, goHome: goHome, id: "",
+    init: init, begin: begin, end: end, progress: progress, goHome: goHome, id: "",
     admin: { download: adminDownload, reset: adminReset, downloadPlayers: adminDownloadPlayers },
     players: { generate: generateId, forgot: forgotId }
   };

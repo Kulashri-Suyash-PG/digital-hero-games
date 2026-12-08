@@ -12,6 +12,12 @@ Tables
     player_info(player_id, email, department, registered_at)
     scores(score_id, player_id, game, score, time_played_sec, started_at, finished_at)
         UNIQUE(player_id, game)  ->  one play per player per game
+
+Score life-cycle (columns completed / finished_at):
+    playing      completed=0, finished_at NULL   - game open, score updated every few seconds
+    left early   completed=0, finished_at set    - window closed / connection lost / server restarted:
+                                                   keeps the LATEST score (0 if none was ever sent)
+    completed    completed=1                     - game reached its end normally
 """
 import json, os, random, socket, sqlite3, sys, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -43,6 +49,8 @@ CREATE TABLE IF NOT EXISTS scores (
     time_played_sec INTEGER,
     started_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     finished_at     TEXT,
+    completed       INTEGER NOT NULL DEFAULT 0,
+    updated_at      TEXT,
     UNIQUE (player_id, game)
 );
 """
@@ -57,7 +65,34 @@ def init_db():
     con = db()
     con.execute("PRAGMA journal_mode = WAL")
     con.executescript(SCHEMA)
-    con.commit(); con.close()
+    cols = {r[1] for r in con.execute("PRAGMA table_info(scores)")}      # upgrade an older database in place
+    if "completed" not in cols:
+        con.execute("ALTER TABLE scores ADD COLUMN completed INTEGER NOT NULL DEFAULT 0")
+        con.execute("UPDATE scores SET completed = 1 WHERE finished_at IS NOT NULL AND score IS NOT NULL")
+    if "updated_at" not in cols:
+        con.execute("ALTER TABLE scores ADD COLUMN updated_at TEXT")
+    con.commit()
+    n = close_open_games(con)
+    con.close()
+    return n
+
+def close_open_games(con):
+    """Server (re)start: every unfinished game becomes 'left early'.
+    It keeps its latest score, or 0 if it never had one. Completed scores are untouched."""
+    cur = con.execute(
+        "UPDATE scores SET score = COALESCE(score, 0), finished_at = COALESCE(finished_at, datetime('now','localtime')) "
+        "WHERE completed = 0 AND (score IS NULL OR finished_at IS NULL)")
+    con.commit()
+    return cur.rowcount
+
+STALE_SECONDS = 150    # no sign of life from a game for this long = player is gone (browser heartbeat is every 5 s)
+
+def sweep_stale(con):
+    con.execute(
+        "UPDATE scores SET score = COALESCE(score, 0), finished_at = COALESCE(finished_at, datetime('now','localtime')) "
+        "WHERE completed = 0 AND finished_at IS NULL "
+        "AND COALESCE(updated_at, started_at) < datetime('now','localtime','-%d seconds')" % STALE_SECONDS)
+    con.commit()
 
 class Err(Exception):
     def __init__(self, status, code, msg):
@@ -128,7 +163,7 @@ def api_start(b):
             raise Err(409, "already_played", "Player ID %d has already played %s. Each player can play each game only once." % (pid, game))
         if not b.get("dry_run"):
             try:
-                con.execute("INSERT INTO scores(player_id, game) VALUES (?,?)", (pid, game))
+                con.execute("INSERT INTO scores(player_id, game, updated_at) VALUES (?,?,datetime('now','localtime'))", (pid, game))
                 con.commit()
             except sqlite3.IntegrityError:
                 raise Err(409, "already_played", "Player ID %d has already played %s. Each player can play each game only once." % (pid, game))
@@ -145,11 +180,38 @@ def api_finish(b):
     con = db()
     try:
         cur = con.execute(
-            "UPDATE scores SET score = ?, time_played_sec = ?, finished_at = datetime('now','localtime') "
-            "WHERE player_id = ? AND game = ? AND score IS NULL", (score, secs, pid, game))
+            "UPDATE scores SET score = ?, time_played_sec = ?, finished_at = datetime('now','localtime'), "
+            "completed = 1, updated_at = datetime('now','localtime') "
+            "WHERE player_id = ? AND game = ? AND completed = 0", (score, secs, pid, game))
         con.commit()
         if cur.rowcount == 0:
             raise Err(409, "no_open_game", "No open game found for this player, so the score was not saved.")
+        return {"ok": True}
+    finally:
+        con.close()
+
+def api_progress(b):
+    """Called by the game page every few seconds (and once more when the window closes, final=true).
+    Stores the player's LATEST score. Never completes the game; only /api/finish does that."""
+    pid, game = _player_and_game(b)
+    try: secs = max(0, int(b.get("time_played_sec", 0)))
+    except (TypeError, ValueError): secs = 0
+    score = b.get("score")
+    try: score = None if score is None else int(score)
+    except (TypeError, ValueError): score = None
+    final = bool(b.get("final"))
+    sets, args = ["time_played_sec = ?", "updated_at = datetime('now','localtime')"], [secs]
+    if score is not None:
+        sets.append("score = ?"); args.append(score)
+    elif final:
+        sets.append("score = COALESCE(score, 0)")
+    # a normal heartbeat means the player is (again) playing; final=true closes the entry as 'left early'
+    sets.append("finished_at = datetime('now','localtime')" if final else "finished_at = NULL")
+    con = db()
+    try:
+        con.execute("UPDATE scores SET " + ", ".join(sets) + " WHERE player_id = ? AND game = ? AND completed = 0",
+                    args + [pid, game])
+        con.commit()
         return {"ok": True}
     finally:
         con.close()
@@ -161,10 +223,11 @@ def require_admin(headers):
 def api_admin_data():
     con = db()
     try:
+        sweep_stale(con)
         return {
             "games": GAMES,
             "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY player_id"),
-            "scores": rows(con, "SELECT score_id, player_id, game, score, time_played_sec, started_at, finished_at FROM scores ORDER BY score_id DESC"),
+            "scores": rows(con, "SELECT score_id, player_id, game, score, time_played_sec, started_at, finished_at, completed FROM scores ORDER BY score_id DESC"),
         }
     finally:
         con.close()
@@ -189,7 +252,7 @@ def api_admin_delete_score(b):
         con.close()
 
 POST_ROUTES = {"/api/register": api_register, "/api/forgot": api_forgot,
-               "/api/start": api_start, "/api/finish": api_finish}
+               "/api/start": api_start, "/api/finish": api_finish, "/api/progress": api_progress}
 ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score}
 
 # ------------------------------------- HTTP ----------------------------------------
@@ -289,7 +352,7 @@ def lan_ip():
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    init_db()
+    closed = init_db()
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("\n  DATA PLAYGROUND is running")
     print("  Games / landing page : http://localhost:%d/" % port)
@@ -297,6 +360,7 @@ if __name__ == "__main__":
     ip = lan_ip()
     if ip: print("  Other devices (same Wi-Fi) : http://%s:%d/" % (ip, port))
     print("  Database file        : %s" % DB_PATH)
+    if closed: print("  Closed %d unfinished game(s) from the last run (kept latest score, or 0)" % closed)
     print("  Press Ctrl+C to stop.\n")
     try:
         srv.serve_forever()

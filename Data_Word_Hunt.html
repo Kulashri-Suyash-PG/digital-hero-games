@@ -146,6 +146,7 @@ const cellEl=(r,c)=>document.getElementById("grid").children[r*N+c];
 
 function hud(){
   document.querySelector("#sc span").textContent=found.size+"/"+words.length;
+  GameCommon.progress&&GameCommon.progress(found.size);
   const left=state==="play"?Math.max(0,endAt-Date.now()):DUR;
   const s=Math.ceil(left/1000);
   const tm=document.getElementById("tm");

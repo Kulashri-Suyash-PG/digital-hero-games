@@ -47,6 +47,7 @@ tr:hover td{background:#16203a}
 .gbox button{width:100%;margin-top:10px;padding:12px;font-weight:800;font-size:14px;background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b1224;border:0}
 #gerr{color:var(--bad);font-size:13px;min-height:20px;margin-top:6px;font-weight:600}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+#rs{position:fixed;inset:0;background:#050816f2;display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}#rs.hide{display:none}#rs-body{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:400px}#rs-body h2{margin:0 0 6px}#rs-body p{margin:0 0 14px;color:var(--muted);font-size:14px}.opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer}.opt em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px}.opt.off{opacity:.4;cursor:not-allowed}#rs-err{color:var(--bad);font-size:13px;min-height:18px;font-weight:600}.rrow{display:flex;gap:8px;margin-top:8px}.rrow button{flex:1;padding:12px;font-weight:800}.rrow .go{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b1224;border:0}button:disabled{opacity:.35;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -56,6 +57,8 @@ tr:hover td{background:#16203a}
   <div id="gerr"></div>
   <button id="enter">Open dashboard</button>
 </div></div>
+
+<div id="rs" class="hide"><div id="rs-body"></div></div>
 
 <div class="shell">
   <header>
@@ -128,7 +131,7 @@ tr:hover td{background:#16203a}
   }
 
   function render(){
-    var T=totals(), done=data.scores.filter(function(s){return s.score!==null}).length;
+    var T=totals(), done=data.scores.filter(function(s){return s.finished_at!==null}).length;
     $("s-players").textContent=data.players.length;
     $("s-done").textContent=done;
     $("s-prog").textContent=data.scores.length-done;
@@ -139,35 +142,46 @@ tr:hover td{background:#16203a}
 
   function cell(s){
     if(!s)return'<span class="muted">–</span>';
-    if(s.score===null)return'<span class="tag play">playing</span>';
-    return s.score;
+    var live=s.finished_at===null, sc=s.score===null?"":s.score;
+    if(live)return sc+(sc===""?"":" ")+'<span class="tag play">playing</span>';
+    if(s.completed===0)return sc+' <span class="tag" title="Window closed, connection lost or server restarted before the game ended. Latest score kept.">left early</span>';
+    return sc;
   }
-  function rbtn(pid,game,label){
-    return' <button class="x" data-pid="'+pid+'" data-game="'+esc(game)+'" title="Reset this player\'s score for this game so they can play it again">'+label+'</button>';
+  function api(path,body){
+    return fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Password":pw},body:JSON.stringify(body)});
   }
-  function bindReset(root){
-    Array.prototype.forEach.call(root.querySelectorAll(".x"),function(b){
-      b.onclick=function(){
-        if(!confirm("Reset the score of player "+b.dataset.pid+" for “"+b.dataset.game+"”? The score is deleted and they can play this game again."))return;
-        fetch("/api/admin/delete_score",{method:"POST",headers:{"Content-Type":"application/json","X-Admin-Password":pw},
-          body:JSON.stringify({player_id:b.dataset.pid,game:b.dataset.game})}).then(load);
-      };
-    });
+  function openReset(pid){
+    var rec={};data.scores.forEach(function(s){if(String(s.player_id)===String(pid))rec[s.game]=s});
+    var rows=data.games.map(function(g,i){
+      var s=rec[g],lab=!s?"no record":(s.score===null?"playing":"score "+s.score);
+      return'<label class="opt'+(s?'':' off')+'"><input type="radio" name="rg" value="'+esc(g)+'"'+(s?'':' disabled')+'> <span>'+esc(g)+'</span><em>'+lab+'</em></label>';
+    }).join("");
+    $("rs-body").innerHTML='<h2>↺ Reset score</h2><p>Player <b>'+esc(pid)+'</b> – which game should be reset to 0? The entry is cleared so the player can play it again.</p>'+rows+
+      '<div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="go">Reset to 0</button></div>';
+    $("rs").classList.remove("hide");
+    $("rs-cancel").onclick=function(){$("rs").classList.add("hide")};
+    $("rs-go").onclick=function(){
+      var r=document.querySelector('#rs-body input[name=rg]:checked');
+      if(!r){$("rs-err").textContent="Pick a game first.";return}
+      api("/api/admin/delete_score",{player_id:pid,game:r.value}).then(function(x){
+        if(!x.ok)throw 0;$("rs").classList.add("hide");return load();
+      }).catch(function(){$("rs-err").textContent="Could not reset. Is the server running?"});
+    };
   }
 
   function board(T){
     T=T.slice().sort(function(a,b){return b.total-a.total||b.n-a.n||a.p.player_id-b.p.player_id});
     var medals=["🥇","🥈","🥉"];
-    var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Total of all finished games · use ↺ Reset to clear a single score</span></div>';
+    var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Total of all finished games</span></div>';
     if(!T.length){$("v-board").innerHTML=h+'<div class="empty">No players yet.</div>';return}
     h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th>'+
       data.games.map(function(g){return'<th class="num">'+esc(g)+'</th>'}).join("")+'<th class="num">Total</th></tr></thead><tbody>';
     T.forEach(function(r,i){
       h+='<tr><td>'+(r.total>0&&i<3?'<span class="medal">'+medals[i]+'</span>':i+1)+'</td><td class="id">'+r.p.player_id+'</td><td>'+esc(r.p.department)+'</td>'+
-        data.games.map(function(g){return'<td class="num">'+cell(r.by[g])+(r.by[g]?rbtn(r.p.player_id,g,"↺ Reset"):"")+'</td>'}).join("")+
+        data.games.map(function(g){return'<td class="num">'+cell(r.by[g])+""+'</td>'}).join("")+
         '<td class="num"><b>'+r.total+'</b></td></tr>';
     });
-    $("v-board").innerHTML=h+'</tbody></table></div>';bindReset($("v-board"));
+    $("v-board").innerHTML=h+'</tbody></table></div>';
   }
 
   function playersView(){
@@ -177,12 +191,13 @@ tr:hover td{background:#16203a}
       '<input class="q" id="q" placeholder="Search ID, email or department" value="'+esc(filter)+'"></div>';
     if(!list.length){$("v-players").innerHTML=h+'<div class="empty">No players found.</div>'}
     else{
-      h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Email</th><th>Department</th><th>Registered</th><th class="num">Games played</th></tr></thead><tbody>';
+      h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Email</th><th>Department</th><th>Registered</th><th class="num">Games played</th><th>Action</th></tr></thead><tbody>';
       list.forEach(function(p){
         var n=data.scores.filter(function(s){return s.player_id===p.player_id}).length;
-        h+='<tr><td class="id">'+p.player_id+'</td><td>'+esc(p.email)+'</td><td>'+esc(p.department)+'</td><td class="muted">'+esc(p.registered_at)+'</td><td class="num">'+n+' / '+data.games.length+'</td></tr>';
+        h+='<tr><td class="id">'+p.player_id+'</td><td>'+esc(p.email)+'</td><td>'+esc(p.department)+'</td><td class="muted">'+esc(p.registered_at)+'</td><td class="num">'+n+' / '+data.games.length+'</td><td><button class="x rsb" data-pid="'+p.player_id+'"'+(n?'':' disabled')+'>↺ Reset score</button></td></tr>';
       });
       $("v-players").innerHTML=h+'</tbody></table></div>';
+      Array.prototype.forEach.call($("v-players").querySelectorAll(".rsb"),function(b){b.onclick=function(){openReset(b.dataset.pid)}});
     }
     var q=$("q");
     if(q){q.oninput=function(){filter=q.value;var pos=q.selectionStart;playersView();var n=$("q");n.focus();n.setSelectionRange(pos,pos)}}
@@ -191,14 +206,12 @@ tr:hover td{background:#16203a}
   function scoresView(){
     var h='<div class="bar"><h2>scores <span class="muted" style="font-size:13px;font-weight:400">· '+data.scores.length+' rows</span></h2></div>';
     if(!data.scores.length){$("v-scores").innerHTML=h+'<div class="empty">No games played yet.</div>';return}
-    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Game</th><th class="num">Score</th><th class="num">Time</th><th>Started</th><th>Finished</th><th></th></tr></thead><tbody>';
+    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Game</th><th class="num">Score</th><th class="num">Time</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
     data.scores.forEach(function(s){
       h+='<tr><td class="id">'+s.player_id+'</td><td>'+esc(s.game)+'</td><td class="num">'+cell(s)+'</td><td class="num">'+mmss(s.time_played_sec)+'</td>'+
-        '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td>'+
-        '<td>'+rbtn(s.player_id,s.game,"↺ Reset score")+'</td></tr>';
+        '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td></tr>';
     });
     $("v-scores").innerHTML=h+'</tbody></table></div>';
-    bindReset($("v-scores"));
   }
 
   document.querySelectorAll(".tab").forEach(function(b){

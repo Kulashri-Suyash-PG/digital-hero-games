@@ -93,7 +93,7 @@ const $=id=>document.getElementById(id);
 let state="idle",queue=[],cur=null,lock=false,score=0,streak=0,right=0,wrong=0,skipped=0,name="",board=[],last=null,startAt=0,endAt=0,qAt=0,timer;
 
 function hud(){
-  $("sc").textContent=score;$("st").textContent=streak;
+  $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
   const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):120;
   $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   $("tm").classList.toggle("low",state==="play"&&s<=15);
