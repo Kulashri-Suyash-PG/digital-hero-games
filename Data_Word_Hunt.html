@@ -52,7 +52,7 @@ tr.me td{font-weight:800;color:var(--acc)}
     <h1>🔎 Data Word Hunt</h1>
     <div class="stats">
       <div class="pill" id="sc"><small>Found</small><span>0/9</span></div>
-      <div class="pill" id="tm"><small>Time</small><span>10:00</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
     </div>
   </div>
   <div id="grid"></div>
@@ -71,10 +71,10 @@ GameCommon.init({
   "<b>9 words</b> from our tools and apps are hidden in the letter grid. The list below the grid shows what to find.",
   "Drag across letters in a straight line: <b>left to right</b>, <b>top to bottom</b> or <b>diagonally from top-left to bottom-right</b>. No backwards words.",
   "A found word lights up in the grid and is crossed off the list. The grid is <b>reshuffled for every player</b>.",
-  "Find as many as you can within <b>10 minutes</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
+  "Find as many as you can within <b>2 minutes</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
  ]
 });
-const N=12, DUR=600000;
+const N=12, DUR=120000;
 const GROUPS=[
  [["SHAREPOINT","SHAREPOINT"],["POWERBI","POWER BI"],["FORMS","FORMS"],["POWERAPP","POWER APP"],["OUTLOOK","OUTLOOK"],["FLOW","FLOW"]],
  [["ACTIONPLAN","ACTION PLAN"],["RULES","RULES"],["DMSKPI","DMS KPI"],["SAFETY","SAFETY"],["QUALITY","QUALITY"]],
@@ -82,7 +82,7 @@ const GROUPS=[
  [["DEEPLEARNING","DEEP LEARNING"],["ALGORITHM","ALGORITHM"],["PREDICTION","PREDICTION"],["INSIGHTS","INSIGHTS"],["PATTERNS","PATTERNS"]],
  [["COPILOT","COPILOT"],["AGENT","AGENT"],["CHATBOT","CHAT BOT"],["AGENTICAI","AGENTIC AI"]],
  [["PHISHING","PHISHING"],["MALWARE","MALWARE"],["RANSOMWARE","RANSOMWARE"],["HACKING","HACKING"],["ENCRYPTION","ENCRYPTION"],["FIREWALL","FIREWALL"],["PRIVACY","PRIVACY"],["PASSWORDS","PASSWORDS"],["CYBERHYGIENE","CYBER HYGIENE"]],
- [["PROFICY","PROFICY"],["MYROUTES","MY ROUTES"],["ROUT","ROUT"],["ACTIVITIES","ACTIVITIES"],["ALARMS","ALARMS"],["HISTORY","HISTORY"],["LOGS","LOGS"]]
+ [["PROFICY","PROFICY"],["MYROUTES","MY ROUTES"],["ACTIVITIES","ACTIVITIES"],["ALARMS","ALARMS"],["HISTORY","HISTORY"],["LOGS","LOGS"]]
 ];
 const COUNT=9;
 const COLORS=["SQL","BI","DS","AI"];
@@ -226,7 +226,7 @@ function showPanel(over){
     <div class="row"><button id="go">Next player ▶</button></div>
     <div class="row"><button class="alt" id="nw">🏠 Return home</button></div>`;
   }else{
-    p.innerHTML=`<h2>Find the hidden words</h2><p>9 words from our tools and apps are hidden in a fresh, random grid. You have <b>10 minutes</b>. Most words wins.</p>
+    p.innerHTML=`<h2>Find the hidden words</h2><p>9 words from our tools and apps are hidden in a fresh, random grid. You have <b>2 minutes</b>. Most words wins.</p>
     <button id="go">Start ▶</button>${table()}`;
   }
   document.getElementById("go").onclick=()=>GameCommon.begin(play);

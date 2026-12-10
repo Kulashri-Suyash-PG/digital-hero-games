@@ -74,23 +74,23 @@ GameCommon.init({
 const DUR=120000;
 const P=[
 /* Microsoft 365 */
-["OFFICE 365","🏢3️⃣6️⃣5️⃣"],["SHAREPOINT","📂🤝"],["POWER APP","⚡📱"],["POWER BI","📊⚡"],["POWER AUTOMATE","⚙️🔁"],["MICROSOFT FORMS","📝✅"],
+["OFFICE 365","🏢3️⃣6️⃣5️⃣","o365"],["SHAREPOINT","📂🤝","o365"],["POWER APP","⚡📱","o365"],["POWER BI","📊⚡","o365"],["POWER AUTOMATE","⚙️🔁","o365"],["MICROSOFT FORMS","📝✅","o365"],
 /* PDP */
-["PDP","🏭🖥️"],["ACTION PLAN","🎯📝"],["DMS KPI","📏📈"],["SAFETY TRIGGER","🦺⚠️"],
+["PDP","🏭🖥️","pdp"],["ACTION PLAN","🎯📝","pdp"],["DMS KPI","📏📈","pdp"],["SAFETY TRIGGER","🦺⚠️","pdp"],
 /* SQL */
-["SQL","🗄️💬"],["TABLE","🪑🍽️"],["QUERY","❓🗃️"],["DATABASE","🛢️"],["JOIN","🔗🗂️"],["DATA LAKE","💾🏞️"],["PYTHON","🐍"],
+["SQL","🗄️💬","sql"],["TABLE","🪑🍽️","sql"],["QUERY","❓🗃️","sql"],["DATABASE","🛢️","sql"],["JOIN","🔗🗂️","sql"],["DATA LAKE","💾🏞️","sql"],["PYTHON","🐍","sql"],
 /* Data Science */
-["MACHINE LEARNING","🤖📚"],["DEEP LEARNING","🧠🕸️"],["ALGORITHM","🧮➡️"],["PREDICTION","🔮📈"],["ANALYSIS","🔬📈"],
+["MACHINE LEARNING","🤖📚","ds"],["DEEP LEARNING","🧠🕸️","ds"],["ALGORITHM","🧮➡️","ds"],["PREDICTION","🔮📈","ds"],["ANALYSIS","🔬📈","ds"],
 /* Copilot & Agentic AI */
-["COPILOT","🧑‍✈️✨"],["CHAT BOT","💬🤖"],["AGENT","🕵️"],
+["COPILOT","🧑‍✈️✨","cop"],["CHAT BOT","💬🤖","cop"],["AGENT","🕵️","cop"],
 /* Cyber Security */
-["PHISHING","🎣📧"],["MALWARE","🦠💻"],["RANSOMWARE","🔒💰"],["HACKING","🥷💻"],["ENCRYPTION","🔐🔢"],["AUTHENTICATION","🪪👆"],["FIREWALL","🧱🔥"],["PRIVACY","🕶️🤫"],["PASSWORDS","🔑✳️"],["CYBER HYGIENE","🧼💻"],
+["PHISHING","🎣📧","cyb"],["MALWARE","🦠💻","cyb"],["RANSOMWARE","🔒💰","cyb"],["HACKING","🥷💻","cyb"],["ENCRYPTION","🔐🔢","cyb"],["AUTHENTICATION","🪪👆","cyb"],["FIREWALL","🧱🔥","cyb"],["PRIVACY","🕶️🤫","cyb"],["PASSWORDS","🔑✳️","cyb"],["CYBER HYGIENE","🧼💻","cyb"],
 /* My Proficy */
-["PROFICY","📡⚙️"],["MY ROUTES","🙋🛣️"],["LOGS","🪵📝"],["HISTORY","📜⏳"],["ALARMS","🚨🔔"]];
+["PROFICY","📡⚙️","pro"],["MY ROUTES","🙋🛣️","pro"],["LOGS","🪵📝","pro"],["HISTORY","📜⏳","pro"],["ALARMS","🚨🔔","pro"]];
 const rnd=n=>Math.floor(Math.random()*n);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const $=id=>document.getElementById(id);
-let state="idle",queue=[],cur=null,lock=false,score=0,streak=0,right=0,wrong=0,skipped=0,name="",board=[],last=null,startAt=0,endAt=0,qAt=0,timer;
+let state="idle",queue=[],hist=[],cur=null,lock=false,score=0,streak=0,right=0,wrong=0,skipped=0,name="",board=[],last=null,startAt=0,endAt=0,qAt=0,timer;
 
 function hud(){
   $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
@@ -100,7 +100,12 @@ function hud(){
 }
 function next(){
   if(!queue.length)queue=shuf([...P]);
-  cur=queue.pop();lock=false;qAt=Date.now();
+  /* never serve a 3rd puzzle in a row from the same category */
+  const n=hist.length,ban=n>=2&&hist[n-1]===hist[n-2]?hist[n-1]:null;
+  const last=hist.length&&cur?cur[0]:null,okp=p=>p[2]!==ban&&p[0]!==last;
+  let k=queue.findIndex(okp);
+  if(k<0){queue=queue.concat(shuf(P.filter(p=>!queue.includes(p))));k=queue.findIndex(okp)}   /* end of cycle: top up so the rule always holds */
+  cur=queue.splice(k,1)[0];hist.push(cur[2]);lock=false;qAt=Date.now();
   const d=shuf(P.filter(p=>p[0]!==cur[0])).slice(0,3);
   const opts=shuf([cur,...d]);
   $("emo").textContent=cur[1];$("fb").textContent="";
@@ -125,7 +130,7 @@ addEventListener("keydown",e=>{const i="1234".indexOf(e.key);if(i>-1&&state==="p
 
 function play(){
   name=GameCommon.id;
-  score=streak=right=wrong=skipped=0;state="play";startAt=Date.now();endAt=startAt+DUR;
+  score=streak=right=wrong=skipped=0;queue=[];hist=[];state="play";startAt=Date.now();endAt=startAt+DUR;
   $("ov").classList.add("hide");next();hud();
   clearInterval(timer);timer=setInterval(()=>{hud();if(Date.now()>=endAt)finish()},200);
 }

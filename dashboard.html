@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data Playground – Dashboard</title>
-<style>
+<style>.opt.all{background:#18233d;font-weight:700}
 :root{--bg:#090d1c;--panel:#121a30;--panel2:#18233d;--ink:#f4f7ff;--muted:#a4b0ca;--line:#2a3655;--cyan:#66e4e8;--violet:#9c8cff;--pink:#ff8bb5;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 10% 0%,#1c2850 0,transparent 38%),radial-gradient(ellipse at 95% 25%,#26204b 0,transparent 35%),var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
@@ -152,20 +152,28 @@ tr:hover td{background:#16203a}
   }
   function openReset(pid){
     var rec={};data.scores.forEach(function(s){if(String(s.player_id)===String(pid))rec[s.game]=s});
-    var rows=data.games.map(function(g,i){
-      var s=rec[g],lab=!s?"no record":(s.score===null?"playing":"score "+s.score);
-      return'<label class="opt'+(s?'':' off')+'"><input type="radio" name="rg" value="'+esc(g)+'"'+(s?'':' disabled')+'> <span>'+esc(g)+'</span><em>'+lab+'</em></label>';
+    var rows=data.games.map(function(g){
+      var s=rec[g],lab=!s?"no record":(s.finished_at===null?"playing":"score "+(s.score===null?0:s.score));
+      return'<label class="opt'+(s?'':' off')+'"><input type="checkbox" name="rg" value="'+esc(g)+'"'+(s?'':' disabled')+'> <span>'+esc(g)+'</span><em>'+lab+'</em></label>';
     }).join("");
-    $("rs-body").innerHTML='<h2>↺ Reset score</h2><p>Player <b>'+esc(pid)+'</b> – which game should be reset to 0? The entry is cleared so the player can play it again.</p>'+rows+
-      '<div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="go">Reset to 0</button></div>';
+    $("rs-body").innerHTML='<h2>↺ Reset &amp; allow replay</h2><p>Player <b>'+esc(pid)+'</b> – tick every game to reset. The entry is <b>removed completely</b>, so the player can play that game again with the same ID.</p>'+
+      '<label class="opt all"><input type="checkbox" id="rs-all"> <span>Select all</span></label>'+rows+
+      '<div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="go">Reset selected</button></div>';
     $("rs").classList.remove("hide");
     $("rs-cancel").onclick=function(){$("rs").classList.add("hide")};
+    $("rs-all").onchange=function(){Array.prototype.forEach.call(document.querySelectorAll('#rs-body input[name=rg]:not(:disabled)'),function(c){c.checked=$("rs-all").checked})};
     $("rs-go").onclick=function(){
-      var r=document.querySelector('#rs-body input[name=rg]:checked');
-      if(!r){$("rs-err").textContent="Pick a game first.";return}
-      api("/api/admin/delete_score",{player_id:pid,game:r.value}).then(function(x){
-        if(!x.ok)throw 0;$("rs").classList.add("hide");return load();
-      }).catch(function(){$("rs-err").textContent="Could not reset. Is the server running?"});
+      var picked=Array.prototype.map.call(document.querySelectorAll('#rs-body input[name=rg]:checked'),function(c){return c.value});
+      if(!picked.length){$("rs-err").textContent="Tick at least one game.";return}
+      $("rs-go").disabled=true;$("rs-err").textContent="Resetting…";
+      var cleared=[];
+      picked.reduce(function(chain,g){
+        return chain.then(function(){return api("/api/admin/delete_score",{player_id:pid,game:g}).then(function(x){
+          if(!x.ok)throw 0;return x.json();}).then(function(j){if(j.deleted)cleared.push(g)})});
+      },Promise.resolve()).then(load).then(function(){
+        $("rs-body").innerHTML='<h2>✅ Done</h2><p>Player <b>'+esc(pid)+'</b> can now play again: <b>'+(cleared.length?cleared.map(esc).join(", "):"nothing to clear")+'</b>.</p><div class="rrow"><button id="rs-ok" class="go">OK</button></div>';
+        $("rs-ok").onclick=function(){$("rs").classList.add("hide")};
+      }).catch(function(){$("rs-go").disabled=false;$("rs-err").textContent="Could not reset. Is the server running?"});
     };
   }
 
