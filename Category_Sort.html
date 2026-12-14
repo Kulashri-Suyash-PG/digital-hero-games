@@ -20,7 +20,7 @@ h1{font-size:20px;margin:0}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-weight:700;font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
 .pill small{display:block;font-size:10px;color:var(--mut);font-weight:600;text-transform:uppercase}
 .pill.low{color:#ef4444;border-color:#ef4444}
-#field{position:relative;height:min(50vh,400px);border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+#field{position:relative;height:min(calc(100vh - 250px),720px);min-height:380px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
 #field::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#ef4444;opacity:.5}
 .it{position:absolute;padding:8px 14px;border-radius:999px;background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap;transform:translateX(-50%)}
 .it.tgt{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 28%,transparent)}
@@ -75,14 +75,15 @@ GameCommon.init({
  ]
 });
 const DUR=120000;
+/* Bucket decisions (kept identical in every game): ANALYSIS = PDP, PYTHON = SQL & Data, OUTLIER = Data Science */
 const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL & Data"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
 const POOL={
  PRO:["PROFICY","MY ROUTES","ACTIVITIES","ALARMS","HISTORY","LOGS","SETTING"],
  PDP:["ACTION PLAN","RULES","DEFECT","ANALYSIS","LIST","DMS KPI","SHIFT DDS","SAFETY TRIGGER"],
- SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","OUTLIER","JOIN","DATABASE"],
- M365:["SHAREPOINT","OFFICE 365","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
+ SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","JOIN","DATABASE"],
+ M365:["SHAREPOINT","OFFICE 365","POWER BI","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
  COP:["COPILOT","CHAT BOT","AGENT"],
- DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL"],
+ DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL","OUTLIER"],
  CYB:["PHISHING","MALWARE","RANSOMWARE","HACKING","ENCRYPTION","AUTHENTICATION","FIREWALL","PRIVACY","PASSWORDS","CYBER HYGIENE"]};
 const FLAT=Object.entries(POOL).flatMap(([c,a])=>a.map(t=>({t,c})));
 const rnd=n=>Math.floor(Math.random()*n);
@@ -114,7 +115,7 @@ function loop(ts){
   if(state!=="play")return;
   const dt=Math.min(.1,(ts-lastT)/1000||0);lastT=ts;
   const el=(Date.now()-startAt)/1000,speed=38+el*.2,H=$("field").clientHeight;
-  spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(1.8,3-el*.01)}
+  spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(3,4.2-el*.01)}
   for(const i of [...items]){
     i.y+=speed*dt;i.el.style.top=i.y+"px";
     if(i.y>H-38){items.splice(items.indexOf(i),1);i.el.remove();missed++;streak=0;score=Math.max(0,score-5);say("Missed −5","#ef4444")}
@@ -148,13 +149,14 @@ function finish(){
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function table(){
   if(!board.length)return"";
-  return `<table><tr><th>#</th><th>Player</th><th>Score</th><th>Sorted</th><th>Acc.</th></tr>`+
-  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${i?i+1:"🏆"}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
+  const rank=b=>1+board.filter(x=>x.score>b.score).length;
+  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Player</th><th>Score</th><th>Sorted</th><th>Acc.</th></tr>`+
+  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
 }
 function panel(over){
   const p=$("panel");
   if(over){
-    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} sorted · ${wrong} wrong · ${missed} missed. Leader: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} sorted · ${wrong} wrong · ${missed} missed. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
     <button id="go">Next player ▶</button>
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();

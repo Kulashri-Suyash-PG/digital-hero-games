@@ -13,20 +13,21 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:560px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative}
+main{width:100%;max-width:880px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative}
 h1{font-size:20px;margin:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .stats{display:flex;gap:8px}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:700;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
 .pill small{display:block;font-size:10px;color:var(--mut);font-weight:600;text-transform:uppercase}
 .pill.low{color:#ef4444;border-color:#ef4444}
-#grid{--s:min(92vw,532px);width:var(--s);max-width:100%;display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto}
-.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(13px,4.2vw,22px);border-radius:8px;cursor:pointer}
+#grid{flex:1 1 auto;width:100%;max-width:600px;display:grid;grid-template-columns:repeat(14,1fr);gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0}
+#play{display:flex;gap:14px;align-items:flex-start}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(11px,3.4vw,19px);border-radius:8px;cursor:pointer}
 .c.sel{background:var(--acc);color:#fff}
 .c.f{color:#fff}
 .c.f.SQL{background:var(--SQL)}.c.f.BI{background:var(--BI)}.c.f.DS{background:var(--DS)}.c.f.AI{background:var(--AI)}
-#words{display:flex;flex-wrap:wrap;gap:6px}
-.w{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:flex;gap:6px;align-items:center}
+#words{display:flex;flex-direction:column;gap:8px;flex:0 0 200px;position:sticky;top:10px}
+.w{font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);display:flex;gap:6px;align-items:center}
 .w i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .w.done{opacity:.45;text-decoration:line-through}
 .SQLd{background:var(--SQL)}.BId{background:var(--BI)}.DSd{background:var(--DS)}.AId{background:var(--AI)}
@@ -44,6 +45,7 @@ td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
 th{font-size:11px;color:var(--mut);text-transform:uppercase}
 tr.me td{font-weight:800;color:var(--acc)}
 .row{display:flex;gap:8px}.row button{flex:1}
+@media(max-width:700px){#play{flex-direction:column}#words{flex:none;flex-direction:row;flex-wrap:wrap;position:static;width:100%}}
 </style>
 </head>
 <body>
@@ -55,8 +57,7 @@ tr.me td{font-weight:800;color:var(--acc)}
       <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
     </div>
   </div>
-  <div id="grid"></div>
-  <div id="words"></div>
+  <div id="play"><div id="words"></div><div id="grid"></div></div>
   <div class="legend">Drag across letters: left→right, top→bottom or diagonally down-right. Words are never backwards.</div>
 
   <div id="ov"><div class="panel" id="panel"></div></div>
@@ -74,9 +75,9 @@ GameCommon.init({
   "Find as many as you can within <b>2 minutes</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
  ]
 });
-const N=12, DUR=120000;
+const N=14, DUR=120000; /* 14 columns so MICROSOFT FORMS (14) and POWER AUTOMATE (13) fit */
 const GROUPS=[
- [["SHAREPOINT","SHAREPOINT"],["POWERBI","POWER BI"],["FORMS","FORMS"],["POWERAPP","POWER APP"],["OUTLOOK","OUTLOOK"],["FLOW","FLOW"]],
+ [["SHAREPOINT","SHAREPOINT"],["POWERBI","POWER BI"],["MICROSOFTFORMS","MICROSOFT FORMS"],["POWERAPP","POWER APP"],["OUTLOOK","OUTLOOK"],["POWERAUTOMATE","POWER AUTOMATE"]],
  [["ACTIONPLAN","ACTION PLAN"],["RULES","RULES"],["DMSKPI","DMS KPI"],["SAFETY","SAFETY"],["QUALITY","QUALITY"]],
  [["TABLE","TABLE"],["QUERY","QUERY"],["JOIN","JOIN"],["DATABASE","DATABASE"],["TRIGGER","TRIGGER"],["PYTHON","PYTHON"],["DATALAKE","DATA LAKE"]],
  [["DEEPLEARNING","DEEP LEARNING"],["ALGORITHM","ALGORITHM"],["PREDICTION","PREDICTION"],["INSIGHTS","INSIGHTS"],["PATTERNS","PATTERNS"]],
@@ -146,7 +147,7 @@ const cellEl=(r,c)=>document.getElementById("grid").children[r*N+c];
 
 function hud(){
   document.querySelector("#sc span").textContent=found.size+"/"+words.length;
-  GameCommon.progress&&GameCommon.progress(found.size);
+  GameCommon.progress&&GameCommon.progress(found.size,found.size?lastFind:null);
   const left=state==="play"?Math.max(0,endAt-Date.now()):DUR;
   const s=Math.ceil(left/1000);
   const tm=document.getElementById("tm");
@@ -209,20 +210,21 @@ function finish(){
   state="over";clearInterval(timer);hud();
   board.push({name,n:found.size,t:lastFind});
   board.sort((a,b)=>b.n-a.n||a.t-b.t);
-  showPanel(true);GameCommon.end(found.size,found.size+" / "+words.length);
+  showPanel(true);GameCommon.end(found.size,found.size+" / "+words.length,found.size?lastFind:null);
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function table(){
   if(!board.length)return"";
   const fmt=t=>t?(t/1000).toFixed(1)+"s":"–";
-  return `<table><tr><th>#</th><th>Player</th><th>Words</th><th>Last find</th></tr>`+
-   board.map((b,i)=>`<tr class="${state==="over"&&b.name===name&&b.n===found.size&&b.t===lastFind?"me":""}"><td>${i===0?"🏆":i+1}</td><td>${esc(b.name)}</td><td>${b.n}/${words.length}</td><td>${fmt(b.t)}</td></tr>`).join("")+`</table>`;
+  const rank=b=>1+board.filter(x=>x.n>b.n||(x.n===b.n&&x.t<b.t)).length;
+  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Player</th><th>Words</th><th>Last find</th></tr>`+
+   board.map((b,i)=>`<tr class="${state==="over"&&b.name===name&&b.n===found.size&&b.t===lastFind?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.n}/${words.length}</td><td>${fmt(b.t)}</td></tr>`).join("")+`</table>`;
 }
 function showPanel(over){
   const p=document.getElementById("panel");
   if(over){
     const w=board[0];
-    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>You found <b>${found.size}</b> of ${words.length} words. Leader: <b>${esc(w.name)}</b> with ${w.n}. Ties are broken by whoever found their last word faster.</p>${table()}
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>You found <b>${found.size}</b> of ${words.length} words. Best on this device: <b>${esc(w.name)}</b> with ${w.n}. Ties are broken by whoever found their last word faster (saved to the dashboard too).</p>${table()}
     <div class="row"><button id="go">Next player ▶</button></div>
     <div class="row"><button class="alt" id="nw">🏠 Return home</button></div>`;
   }else{

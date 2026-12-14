@@ -10,7 +10,7 @@ that is created automatically in this folder. Nothing to install: Python 3 only.
 
 Tables
     player_info(player_id, email, department, registered_at)
-    scores(score_id, player_id, game, score, time_played_sec, started_at, finished_at)
+    scores(score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed, updated_at)
         UNIQUE(player_id, game)  ->  one play per player per game
 
 Score life-cycle (columns completed / finished_at):
@@ -19,19 +19,51 @@ Score life-cycle (columns completed / finished_at):
                                                    keeps the LATEST score (0 if none was ever sent)
     completed    completed=1                     - game reached its end normally
 """
-import json, os, random, socket, sqlite3, sys, mimetypes
+import hmac, json, os, random, secrets, socket, sqlite3, sys, time, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
 # ----------------------------- settings you may change -----------------------------
-ADMIN_PASSWORD = "Test123"
-GAMES = ["Category Sort", "Data Word Hunt", "Emoji Decoder", "Guess the Tech"]
+# Admin password: fixed to Test123 (see load_admin_password below).
+# The dashboard is only reachable from the organiser's own computer (localhost) unless you set
+# ADMIN_FROM_NETWORK = True (or DP_ADMIN_FROM_NETWORK=1). The connection is plain HTTP, so on a shared
+# Wi-Fi/hotspot anyone could sniff a password typed from another device: keep this False if you can.
+ADMIN_FROM_NETWORK = os.environ.get("DP_ADMIN_FROM_NETWORK", "") == "1"
+ADMIN_SESSION_HOURS = 8
+
+# Per-game limits.
+#   max     highest score the game can possibly produce (anything above is rejected)
+#   min_sec fixed-length games cannot honestly finish sooner than this after the attempt was reserved
+#   tiebreak label of the tie-break value (smaller is better), if the game promises one
+#
+#   Category Sort : ~52 terms spawn in 2 min (3 s apart, easing to 1.8 s); each is worth 10 + streak
+#                   bonus (max 10)  ->  55 terms * 10 + (0+1+..+10) + 44 * 10 = 1045
+#   Data Word Hunt: 0-9 words
+#   Emoji Decoder : max 20 per answer (10 + 5 speed + 5 streak); the game waits 350 ms after a correct
+#                   answer, so at most 343 answers in 2 min  ->  343 * 20 = 6860
+#   Guess the Tech: 100 + 120 seconds left - 3 per question  ->  max 220
+GAMES = {
+    "Category Sort":  {"max": 1045, "min_sec": 110},
+    "Data Word Hunt": {"max": 9,    "min_sec": 0, "tiebreak": "Last find"},
+    "Emoji Decoder":  {"max": 6860, "min_sec": 110},
+    "Guess the Tech": {"max": 220,  "min_sec": 0},
+}
 FIRST_ID, LAST_3_DIGIT, LAST_ID = 101, 999, 9999   # random IDs 101-999, then 1000-9999
 HOME_PAGE = "Data_Playground_Landing_Page.html"
 # ------------------------------------------------------------------------------------
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(ROOT, "data_playground.db")
+PW_FILE = os.path.join(ROOT, "admin_password.txt")
+
+def load_admin_password():
+    """Fixed admin password (change it here if you ever want a different one)."""
+    return "Test123", "Admin password: Test123"
+
+ADMIN_PASSWORD = ""
+TOKENS = {}          # session token -> expiry time
+FAILS = {}           # ip -> [timestamps of failed logins]
+
 STATIC_OK = {".html", ".js", ".css", ".mp4", ".webm", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".woff2"}
 
 SCHEMA = """
@@ -46,6 +78,7 @@ CREATE TABLE IF NOT EXISTS scores (
     player_id       INTEGER NOT NULL REFERENCES player_info(player_id),
     game            TEXT NOT NULL,
     score           INTEGER,            -- NULL while the game is still in progress / abandoned
+    tiebreak_ms     INTEGER,            -- Data Word Hunt: time of the last word found (smaller wins a tie)
     time_played_sec INTEGER,
     started_at      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     finished_at     TEXT,
@@ -71,6 +104,8 @@ def init_db():
         con.execute("UPDATE scores SET completed = 1 WHERE finished_at IS NOT NULL AND score IS NOT NULL")
     if "updated_at" not in cols:
         con.execute("ALTER TABLE scores ADD COLUMN updated_at TEXT")
+    if "tiebreak_ms" not in cols:
+        con.execute("ALTER TABLE scores ADD COLUMN tiebreak_ms INTEGER")
     con.commit()
     n = close_open_games(con)
     con.close()
@@ -131,17 +166,6 @@ def api_register(b):
     finally:
         con.close()
 
-def api_forgot(b):
-    email = str(b.get("email", "")).strip()
-    con = db()
-    try:
-        r = con.execute("SELECT player_id FROM player_info WHERE email = ?", (email,)).fetchone()
-        if not r:
-            raise Err(404, "not_found", "No player found for this email.")
-        return {"player_id": r["player_id"]}
-    finally:
-        con.close()
-
 def _player_and_game(b):
     game = str(b.get("game", ""))
     if game not in GAMES:
@@ -171,21 +195,41 @@ def api_start(b):
     finally:
         con.close()
 
+def _score_ok(game, score):
+    return score is not None and 0 <= score <= GAMES[game]["max"]
+
+def _tiebreak(game, b):
+    if "tiebreak" not in GAMES[game]:
+        return None
+    try:
+        v = b.get("tiebreak_ms")
+        return None if v is None else max(0, min(int(v), 600000))
+    except (TypeError, ValueError):
+        return None
+
 def api_finish(b):
     pid, game = _player_and_game(b)
     try:
         score = int(b.get("score")); secs = max(0, int(b.get("time_played_sec", 0)))
     except (TypeError, ValueError):
         raise Err(400, "bad_score", "Invalid score.")
+    if not _score_ok(game, score):
+        raise Err(400, "bad_score", "Score rejected: it is outside the possible range for %s." % game)
+    tb = _tiebreak(game, b)
     con = db()
     try:
-        cur = con.execute(
-            "UPDATE scores SET score = ?, time_played_sec = ?, finished_at = datetime('now','localtime'), "
-            "completed = 1, updated_at = datetime('now','localtime') "
-            "WHERE player_id = ? AND game = ? AND completed = 0", (score, secs, pid, game))
-        con.commit()
-        if cur.rowcount == 0:
+        row = con.execute(
+            "SELECT completed, CAST(strftime('%s','now','localtime') AS INTEGER) - CAST(strftime('%s', started_at) AS INTEGER) AS el "
+            "FROM scores WHERE player_id = ? AND game = ?", (pid, game)).fetchone()
+        if not row or row["completed"]:
             raise Err(409, "no_open_game", "No open game found for this player, so the score was not saved.")
+        if GAMES[game]["min_sec"] and row["el"] < GAMES[game]["min_sec"]:
+            raise Err(400, "too_fast", "Score rejected: the game cannot end this early.")
+        con.execute(
+            "UPDATE scores SET score = ?, tiebreak_ms = ?, time_played_sec = ?, finished_at = datetime('now','localtime'), "
+            "completed = 1, updated_at = datetime('now','localtime') "
+            "WHERE player_id = ? AND game = ? AND completed = 0", (score, tb, secs, pid, game))
+        con.commit()
         return {"ok": True}
     finally:
         con.close()
@@ -199,10 +243,13 @@ def api_progress(b):
     score = b.get("score")
     try: score = None if score is None else int(score)
     except (TypeError, ValueError): score = None
+    if not _score_ok(game, score):
+        score = None                                   # impossible value: ignore it, keep the heartbeat
     final = bool(b.get("final"))
     sets, args = ["time_played_sec = ?", "updated_at = datetime('now','localtime')"], [secs]
     if score is not None:
         sets.append("score = ?"); args.append(score)
+        sets.append("tiebreak_ms = ?"); args.append(_tiebreak(game, b))
     elif final:
         sets.append("score = COALESCE(score, 0)")
     # a normal heartbeat means the player is (again) playing; final=true closes the entry as 'left early'
@@ -216,28 +263,66 @@ def api_progress(b):
     finally:
         con.close()
 
-def require_admin(headers):
-    if headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
-        raise Err(401, "bad_password", "Incorrect password.")
+# ---------------------------------- admin ----------------------------------
+def is_local(h):
+    ip = h.client_address[0]
+    return ip.startswith("127.") or ip == "::1" or ip == h.request.getsockname()[0]
 
-def api_admin_data():
+def _check_local(h):
+    if not ADMIN_FROM_NETWORK and not is_local(h):
+        raise Err(403, "local_only", "The dashboard can only be opened on the organiser's computer (http://localhost:%d/dashboard.html)." % h.server.server_address[1])
+
+def require_admin(h):
+    _check_local(h)
+    tok = h.headers.get("X-Admin-Token", "")
+    exp = TOKENS.get(tok)
+    if not exp or exp < time.time():
+        TOKENS.pop(tok, None)
+        raise Err(401, "bad_token", "Session expired. Please log in again.")
+
+def api_admin_login(b, h):
+    _check_local(h)
+    ip, now = h.client_address[0], time.time()
+    recent = [t for t in FAILS.get(ip, []) if now - t < 300]
+    FAILS[ip] = recent
+    if len(recent) >= 5:
+        raise Err(429, "locked", "Too many wrong passwords. Wait a few minutes and try again.")
+    pw = str(b.get("password", ""))
+    if not hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()):
+        recent.append(now)
+        raise Err(401, "bad_password", "Incorrect password.")
+    FAILS.pop(ip, None)
+    for t in [t for t, e in TOKENS.items() if e < now]:
+        TOKENS.pop(t, None)
+    tok = secrets.token_urlsafe(24)
+    TOKENS[tok] = now + ADMIN_SESSION_HOURS * 3600
+    return {"token": tok}
+
+def api_admin_data(h=None):
     con = db()
     try:
         sweep_stale(con)
         return {
-            "games": GAMES,
+            "games": list(GAMES),
+            "maxima": {g: v["max"] for g, v in GAMES.items()},
+            "tiebreak": {g: v["tiebreak"] for g, v in GAMES.items() if "tiebreak" in v},
             "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY player_id"),
-            "scores": rows(con, "SELECT score_id, player_id, game, score, time_played_sec, started_at, finished_at, completed FROM scores ORDER BY score_id DESC"),
+            "scores": rows(con, "SELECT score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed FROM scores ORDER BY score_id DESC"),
         }
     finally:
         con.close()
 
+LIVE = "completed = 0 AND finished_at IS NULL"      # a game that is open right now
+
 def api_admin_reset(b):
+    """Deletes every score except games that are being played right now (that would break their save)."""
     con = db()
     try:
-        n = con.execute("DELETE FROM scores").rowcount
+        sweep_stale(con)
+        skipped = con.execute("SELECT COUNT(*) FROM scores WHERE " + LIVE).fetchone()[0]
+        n = con.execute("DELETE FROM scores WHERE NOT (" + LIVE + ")").rowcount
         con.commit()
-        return {"deleted": n}
+        return {"deleted": n, "skipped_live": skipped}
     finally:
         con.close()
 
@@ -245,19 +330,22 @@ def api_admin_delete_score(b):
     pid, game = _player_and_game(b)
     con = db()
     try:
+        sweep_stale(con)
+        if con.execute("SELECT 1 FROM scores WHERE player_id = ? AND game = ? AND " + LIVE, (pid, game)).fetchone():
+            raise Err(409, "playing", "Player %d is playing %s right now. Wait until the game ends, then reset." % (pid, game))
         n = con.execute("DELETE FROM scores WHERE player_id = ? AND game = ?", (pid, game)).rowcount
         con.commit()
         return {"deleted": n}
     finally:
         con.close()
 
-POST_ROUTES = {"/api/register": api_register, "/api/forgot": api_forgot,
+POST_ROUTES = {"/api/register": api_register,
                "/api/start": api_start, "/api/finish": api_finish, "/api/progress": api_progress}
 ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score}
 
 # ------------------------------------- HTTP ----------------------------------------
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DataPlayground/1.0"
+    server_version = "DataPlayground/1.1"
 
     def log_message(self, fmt, *a):
         if "/api/" in (self.path or ""):
@@ -291,9 +379,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "bad_json", "message": "Bad request."})
         if path in POST_ROUTES:
             return self._guard(lambda: POST_ROUTES[path](body))
+        if path == "/api/admin/login":
+            return self._guard(lambda: api_admin_login(body, self))
         if path in ADMIN_POST:
             def run():
-                require_admin(self.headers); return ADMIN_POST[path](body)
+                require_admin(self); return ADMIN_POST[path](body)
             return self._guard(run)
         self._json(404, {"error": "not_found", "message": "Unknown endpoint."})
 
@@ -301,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/admin/data":
             def run():
-                require_admin(self.headers); return api_admin_data()
+                require_admin(self); return api_admin_data()
             return self._guard(run)
         if path.startswith("/api/"):
             return self._json(404, {"error": "not_found", "message": "Unknown endpoint."})
@@ -352,6 +442,7 @@ def lan_ip():
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    ADMIN_PASSWORD, pw_note = load_admin_password()
     closed = init_db()
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("\n  DATA PLAYGROUND is running")
@@ -360,6 +451,8 @@ if __name__ == "__main__":
     ip = lan_ip()
     if ip: print("  Other devices (same Wi-Fi) : http://%s:%d/" % (ip, port))
     print("  Database file        : %s" % DB_PATH)
+    print("  %s" % pw_note)
+    if not ADMIN_FROM_NETWORK: print("  Dashboard is limited to this computer (localhost).")
     if closed: print("  Closed %d unfinished game(s) from the last run (kept latest score, or 0)" % closed)
     print("  Press Ctrl+C to stop.\n")
     try:

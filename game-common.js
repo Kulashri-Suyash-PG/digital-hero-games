@@ -6,14 +6,15 @@
 
      GameCommon.init({ game, rules, video, scoreLabel })
      GameCommon.begin(startFn)  -> Player ID popup -> rules + video popup -> startFn()
-     GameCommon.progress(score) -> tell the server the LATEST score (call whenever the score changes)
-     GameCommon.end(score)      -> result popup (score + time played), saves the score
+     GameCommon.progress(score, tiebreak) -> tell the server the LATEST score (+ optional tie-break, smaller wins)
+     GameCommon.end(score, display, tiebreak) -> result popup (score + time played), saves the score
+     GameCommon.isActive()      -> true while a player's attempt is running (the landing page asks before closing)
      GameCommon.goHome()        -> back to the landing page
 
    Landing page only:
      GameCommon.players.generate()   -> register (email + department) and get a Player ID
-     GameCommon.players.forgot()     -> look up an ID by email
-     GameCommon.admin.download() / downloadPlayers() / reset()   (password protected)
+
+   Admin tools (downloads, reset, Player ID look-up) live on dashboard.html, not here.
 
    All data lives in the SQLite file data_playground.db, written by server.py.
    Start the server first:  python server.py   then open http://localhost:8000
@@ -23,13 +24,10 @@
 
   /* ------------------------------ settings you may change ------------------------------ */
   var HOME_PAGE = "Data_Playground_Landing_Page.html";
-  var SCORES_FILE = "Data_Playground_Scores.xlsx";
-  var PLAYERS_FILE = "Data_Playground_Players.xlsx";
   /* -------------------------------------------------------------------------------------- */
 
-  var XLSX_SRC = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   var cfg = { game: "Game", rules: [], video: "", scoreLabel: "Score" };
-  var session = null, xlsxPromise = null, busy = false, beat = null;
+  var session = null, busy = false, beat = null;
 
   var esc = function (s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -42,11 +40,10 @@
   };
 
   /* ------------------------------------------------------------------ server calls */
-  function call(method, path, body, adminPw) {
+  function call(method, path, body) {
     if (location.protocol === "file:")
       return Promise.reject(new Error("This page was opened as a file. Start the server (python server.py) and open http://localhost:8000 instead."));
     var headers = { "Content-Type": "application/json" };
-    if (adminPw) headers["X-Admin-Password"] = adminPw;
     return fetch(path, { method: method, headers: headers, body: method === "GET" ? undefined : JSON.stringify(body || {}) })
       .catch(function () { throw new Error("Cannot reach the game server. Please check that it is running."); })
       .then(function (r) {
@@ -99,20 +96,6 @@
     var ov = modal("<h2>" + esc(title) + "</h2><p>" + text + '</p><div class="gc-row"><button class="gc-btn" id="gc-close">OK</button></div>');
     ov.querySelector("#gc-close").onclick = function () { ov.remove(); };
   }
-  function loadXLSX() {
-    if (window.XLSX) return Promise.resolve(window.XLSX);
-    if (!xlsxPromise) {
-      xlsxPromise = new Promise(function (res, rej) {
-        var s = document.createElement("script");
-        s.src = XLSX_SRC;
-        s.onload = function () { window.XLSX ? res(window.XLSX) : rej(new Error("Excel library missing")); };
-        s.onerror = function () { xlsxPromise = null; rej(new Error("Could not load the Excel library (are you online?)")); };
-        document.head.appendChild(s);
-      });
-    }
-    return xlsxPromise;
-  }
-
   /* ------------------------------------------------------------------ dialogs (player) */
   /* Asks for the Player ID only. The server checks that the ID exists and that this
      player has not already played this game. */
@@ -175,6 +158,7 @@
   function progressBody(final) {
     var b = { player_id: session.id, game: session.game, time_played_sec: Math.max(0, Math.round((Date.now() - session.at) / 1000)), final: !!final };
     if (session.score != null && isFinite(session.score)) b.score = session.score;
+    if (session.tie != null && isFinite(session.tie)) b.tiebreak_ms = Math.round(session.tie);
     return b;
   }
   function sendProgress(final) {
@@ -186,12 +170,19 @@
     try { fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {}); } catch (e) {}
   }
   function stopBeat() { if (beat) { clearInterval(beat); beat = null; } }
-  function progress(score) {
+  function progress(score, tiebreak) {
     if (!session) return;
     var n = Number(score);
     if (isFinite(n)) session.score = n;
+    session.tie = (tiebreak == null || !isFinite(Number(tiebreak))) ? null : Number(tiebreak);
   }
   window.addEventListener("pagehide", function () { if (session) sendProgress(true); });
+  /* a refresh / accidental navigation would end the attempt: let the browser ask first */
+  window.addEventListener("beforeunload", function (e) {
+    if (!session) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
 
   /* ------------------------------------------------------------------ public API (games) */
   async function begin(startFn) {
@@ -211,7 +202,7 @@
       }
       r.ov.remove();
       api.id = id;
-      session = { id: id, game: cfg.game, at: Date.now(), score: null };
+      session = { id: id, game: cfg.game, at: Date.now(), score: null, tie: null };
       stopBeat();
       sendProgress(false);
       beat = setInterval(function () { sendProgress(false); }, 5000);
@@ -221,7 +212,7 @@
     }
   }
 
-  function end(score, display) {
+  function end(score, display, tiebreak) {
     if (!session) return;
     var s = session;
     session = null;
@@ -239,7 +230,9 @@
     );
     ov.querySelector("#gc-close").onclick = function () { ov.remove(); };
     var box = ov.querySelector("#gc-save");
-    call("POST", "/api/finish", { player_id: s.id, game: s.game, score: Number(score), time_played_sec: secs })
+    var body = { player_id: s.id, game: s.game, score: Number(score), time_played_sec: secs };
+    if (tiebreak != null && isFinite(Number(tiebreak))) body.tiebreak_ms = Math.round(Number(tiebreak));
+    call("POST", "/api/finish", body)
       .then(function () { box.innerHTML = '<p class="gc-status">✅ Your score has been recorded.</p>'; })
       .catch(function (e) { box.innerHTML = '<div class="gc-warn">⚠️ Your score could not be saved: ' + esc(e.message) + " Please tell the organiser.</div>"; });
   }
@@ -251,6 +244,8 @@
     }
     window.location.href = HOME_PAGE;
   }
+
+  function isActive() { return !!session; }
 
   function init(c) { for (var k in c) cfg[k] = c[k]; }
 
@@ -284,7 +279,7 @@
           ov.remove();
           var res = modal(
             "<h2>✅ Player ID generated</h2><p>Your Player ID is:</p><div " + BIG + ">" + esc(d.player_id) + "</div>" +
-            '<div class="gc-warn">⚠️ Please remember this ID. You must enter it before every game. If you forget it, use <b>Forgot my ID</b> with your work email.</div>' +
+            '<div class="gc-warn">⚠️ Please remember this ID. You must enter it before every game. If you forget it, ask the organiser: they can look it up.</div>' +
             '<div class="gc-row"><button class="gc-btn" id="gc-close">Got it</button></div>'
           );
           res.querySelector("#gc-close").onclick = function () { res.remove(); };
@@ -292,124 +287,17 @@
         .catch(function (e) {
           if (e.code === "exists") {
             ov.remove();
-            notice("Player already exists", "A Player ID has already been generated for <b>" + esc(email) + "</b>. If you forgot it, use <b>Forgot my ID</b> on the home page.");
+            notice("Player already exists", "A Player ID has already been generated for <b>" + esc(email) + "</b>. If you forgot it, ask the organiser: they can look it up.");
             return;
           }
           err.textContent = e.message; ok.disabled = false;
         });
     };
-  }
-
-  function forgotId() {
-    var ov = modal(
-      "<h2>🔎 Forgot your Player ID?</h2><p>Enter the work email you registered with.</p>" +
-      '<input class="gc-in" id="gc-mail" type="email" autocomplete="off" placeholder="Work email">' +
-      '<div class="gc-err" id="gc-err"></div>' +
-      '<div class="gc-row"><button class="gc-btn alt" id="gc-cancel">Cancel</button><button class="gc-btn" id="gc-ok">Find my ID</button></div>'
-    );
-    var ml = ov.querySelector("#gc-mail"), err = ov.querySelector("#gc-err"), ok = ov.querySelector("#gc-ok");
-    setTimeout(function () { ml.focus(); }, 30);
-    ml.addEventListener("input", function () { err.textContent = ""; });
-    ml.addEventListener("keydown", function (e) { if (e.key === "Enter") ok.click(); });
-    ov.querySelector("#gc-cancel").onclick = function () { ov.remove(); };
-    ok.onclick = function () {
-      var email = ml.value.trim();
-      if (!email) { err.textContent = "Please enter your work email."; return; }
-      ok.disabled = true;
-      call("POST", "/api/forgot", { email: email })
-        .then(function (d) {
-          ov.remove();
-          var res = modal("<h2>Your Player ID</h2><p>Your Player ID is:</p><div " + BIG + ">" + esc(d.player_id) + '</div><div class="gc-row"><button class="gc-btn" id="gc-close">OK</button></div>');
-          res.querySelector("#gc-close").onclick = function () { res.remove(); };
-        })
-        .catch(function (e) {
-          if (e.code === "not_found") {
-            ov.remove();
-            notice("No player found", "There is no Player ID for <b>" + esc(email) + "</b>. Please use <b>Generate Player ID</b> to register first.");
-            return;
-          }
-          err.textContent = e.message; ok.disabled = false;
-        });
-    };
-  }
-
-  /* ------------------------------------------------------------------ admin (landing page) */
-  /* check(password) must return a Promise; it rejects with an Error to show a message in the dialog. */
-  function passwordDialog(title, text, okLabel, danger, check) {
-    return new Promise(function (resolve) {
-      loadXLSX().catch(function () {});
-      var ov = modal(
-        "<h2>" + esc(title) + "</h2><p>" + text + "</p>" +
-        '<input class="gc-in" id="gc-pw" type="password" autocomplete="off" placeholder="Password">' +
-        '<div class="gc-err" id="gc-err"></div>' +
-        '<div class="gc-row"><button class="gc-btn alt" id="gc-cancel">Cancel</button><button class="gc-btn' + (danger ? " danger" : "") + '" id="gc-ok">' + esc(okLabel) + "</button></div>"
-      );
-      var inp = ov.querySelector("#gc-pw"), err = ov.querySelector("#gc-err"), ok = ov.querySelector("#gc-ok");
-      setTimeout(function () { inp.focus(); }, 30);
-      var submit = function () {
-        ok.disabled = true;
-        check(inp.value).then(function (r) { ov.remove(); resolve(r); })
-          .catch(function (e) { err.textContent = e.message; ok.disabled = false; inp.select(); });
-      };
-      ok.onclick = submit;
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
-      inp.addEventListener("input", function () { err.textContent = ""; });
-      ov.querySelector("#gc-cancel").onclick = function () { ov.remove(); resolve(null); };
-    });
-  }
-
-  function saveXlsx(aoa, widths, sheet, file) {
-    return loadXLSX().then(function (X) {
-      var ws = X.utils.aoa_to_sheet(aoa);
-      ws["!cols"] = widths.map(function (w) { return { wch: w }; });
-      var wb = X.utils.book_new();
-      X.utils.book_append_sheet(wb, ws, sheet);
-      X.writeFile(wb, file);
-    });
-  }
-
-  async function adminDownload() {
-    var data = await passwordDialog("Download scores", "Enter the admin password to download the Excel file.", "Download", false,
-      function (pw) { return call("GET", "/api/admin/data", null, pw); });
-    if (!data) return;
-    try {
-      var aoa = [["Player ID"].concat(data.games)];
-      data.players.forEach(function (p) {
-        var row = [String(p.player_id)];
-        data.games.forEach(function (g) {
-          var m = data.scores.filter(function (s) { return s.player_id === p.player_id && s.game === g && s.score !== null; })[0];
-          row.push(m ? m.score : "");
-        });
-        aoa.push(row);
-      });
-      await saveXlsx(aoa, [12].concat(data.games.map(function () { return 18; })), "Scores", SCORES_FILE);
-    } catch (e) { notice("Download failed", esc(e.message)); }
-  }
-
-  async function adminDownloadPlayers() {
-    var data = await passwordDialog("Download player info", "Enter the admin password to download the player list as Excel.", "Download", false,
-      function (pw) { return call("GET", "/api/admin/data", null, pw); });
-    if (!data) return;
-    try {
-      var aoa = [["Player ID", "Work Email", "Department", "Registered On"]];
-      data.players.forEach(function (p) { aoa.push([String(p.player_id), p.email, p.department, p.registered_at]); });
-      await saveXlsx(aoa, [12, 34, 22, 22], "Players", PLAYERS_FILE);
-    } catch (e) { notice("Download failed", esc(e.message)); }
-  }
-
-  async function adminReset() {
-    var res = await passwordDialog("Reset scores",
-      "<b>This permanently deletes ALL saved scores</b> (player IDs are kept, and everyone can play every game again). Download the Excel file first if you still need the data.",
-      "Delete all scores", true,
-      function (pw) { return call("POST", "/api/admin/reset", {}, pw); });
-    if (!res) return;
-    notice("Scores reset", res.deleted + " score entries have been deleted.");
   }
 
   var api = {
-    init: init, begin: begin, end: end, progress: progress, goHome: goHome, id: "",
-    admin: { download: adminDownload, reset: adminReset, downloadPlayers: adminDownloadPlayers },
-    players: { generate: generateId, forgot: forgotId }
+    init: init, begin: begin, end: end, progress: progress, isActive: isActive, goHome: goHome, id: "",
+    players: { generate: generateId }
   };
   window.GameCommon = api;
 })();

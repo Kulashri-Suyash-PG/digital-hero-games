@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Category Sort</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7fb;--card:#fff;--ink:#1b1f2a;--mut:#667085;--line:#d9dde7;--acc:#4f46e5;
+--PRO:#059669;--PDP:#9333ea;--SQL:#3b82f6;--M365:#d97706;--COP:#db2777;--DSC:#0891b2;--CYB:#64748b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c30;--ink:#eceff8;--mut:#9aa3bd;--line:#2c3252;--acc:#818cf8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:1100px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative;min-height:100vh}
+h1{font-size:20px;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stats{display:flex;gap:6px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-weight:700;font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
+.pill small{display:block;font-size:10px;color:var(--mut);font-weight:600;text-transform:uppercase}
+.pill.low{color:#ef4444;border-color:#ef4444}
+#field{position:relative;height:min(50vh,400px);border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+#field::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#ef4444;opacity:.5}
+.it{position:absolute;padding:8px 14px;border-radius:999px;background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap;transform:translateX(-50%)}
+.it.tgt{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 28%,transparent)}
+#fb{position:absolute;left:0;right:0;top:8px;text-align:center;font-weight:800;font-size:18px;pointer-events:none;opacity:0;transition:opacity .4s}
+#fb.on{opacity:1;transition:none}
+#bk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+#bk button{padding:14px 4px;font-size:14px;text-align:center;line-height:1.2;color:#fff;display:flex;flex-direction:column;gap:2px;align-items:center}
+#bk button small{font-weight:600;opacity:.8;font-size:11px}
+#bk button.ok{outline:4px solid #22c55e}#bk button.no{outline:4px solid #ef4444}
+.legend{font-size:12px;color:var(--mut)}
+#ov{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:14px;z-index:5}
+#ov.hide{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;margin-top:30px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.panel h2{margin:0;font-size:22px}.panel p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+button{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--mut);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:11px;color:var(--mut);text-transform:uppercase}
+tr.me td{font-weight:800;color:var(--acc)}
+.row{display:flex;gap:8px}.row button{flex:1}
+@media(max-width:760px){#bk{grid-template-columns:repeat(4,1fr)}#bk button{font-size:12px;padding:12px 2px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>🗂️ Category Sort</h1>
+    <div class="stats">
+      <div class="pill"><small>Score</small><span id="sc">0</span></div>
+      <div class="pill"><small>Streak</small><span id="st">0</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
+    </div>
+  </div>
+  <div id="field"><div id="fb"></div></div>
+  <div id="bk"></div>
+  <div class="legend">Sort the lowest (highlighted) term into its bucket before it hits the red line. Tap a bucket or press 1–7.</div>
+  <div id="ov"><div class="panel" id="panel"></div></div>
+</main>
+<script src="game-common.js"></script>
+<script>
+GameCommon.init({
+ "game": "Category Sort",
+ "video": "videos/category-sort.mp4",
+ "scoreLabel": "Score",
+ "rules": [
+  "Tech terms <b>fall slowly from the top</b> at a steady pace for <b>2 minutes</b>.",
+  "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL &amp; Data, Microsoft 365, Copilot &amp; Agentic AI, Data Science or Cyber Security</b> before it hits the red line. Tap a bucket or press keys 1–7.",
+  "<b>+10</b> per correct sort, plus a streak bonus of up to +10.",
+  "<b>−5</b> for a wrong sort or a missed term."
+ ]
+});
+const DUR=120000;
+/* Bucket decisions (kept identical in every game): ANALYSIS = PDP, PYTHON = SQL & Data, OUTLIER = Data Science */
+const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL & Data"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
+const POOL={
+ PRO:["PROFICY","MY ROUTES","ACTIVITIES","ALARMS","HISTORY","LOGS","SETTING"],
+ PDP:["ACTION PLAN","RULES","DEFECT","ANALYSIS","LIST","DMS KPI","SHIFT DDS","SAFETY TRIGGER"],
+ SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","JOIN","DATABASE"],
+ M365:["SHAREPOINT","OFFICE 365","POWER BI","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
+ COP:["COPILOT","CHAT BOT","AGENT"],
+ DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL","OUTLIER"],
+ CYB:["PHISHING","MALWARE","RANSOMWARE","HACKING","ENCRYPTION","AUTHENTICATION","FIREWALL","PRIVACY","PASSWORDS","CYBER HYGIENE"]};
+const FLAT=Object.entries(POOL).flatMap(([c,a])=>a.map(t=>({t,c})));
+const rnd=n=>Math.floor(Math.random()*n);
+const $=id=>document.getElementById(id);
+let state="idle",items=[],score=0,streak=0,right=0,wrong=0,missed=0,name="",board=[],last=null;
+let startAt=0,endAt=0,lastT=0,spawnT=0,lane=0,raf=0,fbT;
+
+const bk=$("bk");
+CATS.forEach(([k,l],i)=>{const b=document.createElement("button");b.style.background=`var(--${k})`;b.innerHTML=`${l}<small>${i+1}</small>`;b.onclick=()=>answer(k,b);bk.appendChild(b)});
+addEventListener("keydown",e=>{const i="1234567".indexOf(e.key);if(i>-1&&state==="play")answer(CATS[i][0],bk.children[i])});
+
+function hud(){
+  $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
+  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):120;
+  $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  $("tm").classList.toggle("low",state==="play"&&s<=15);
+}
+function say(t,col){const f=$("fb");f.textContent=t;f.style.color=col;f.classList.add("on");clearTimeout(fbT);fbT=setTimeout(()=>f.classList.remove("on"),50)}
+function spawn(){
+  let p,tries=0;do{p=FLAT[rnd(FLAT.length)];tries++}while(items.some(i=>i.t===p.t)&&tries<20);
+  lane=(lane+1+rnd(4))%5;
+  const el=document.createElement("div");el.className="it";el.textContent=p.t;el.style.top="-40px";
+  const F=$("field");F.appendChild(el);
+  const W=F.clientWidth,w=el.offsetWidth,x=Math.min(Math.max([10,30,50,70,90][lane]/100*W,w/2+6),W-w/2-6);
+  el.style.left=x+"px";items.push({...p,y:-40,el});
+}
+function mark(){items.forEach((i,n)=>i.el.classList.toggle("tgt",n===0))}
+function loop(ts){
+  if(state!=="play")return;
+  const dt=Math.min(.1,(ts-lastT)/1000||0);lastT=ts;
+  const el=(Date.now()-startAt)/1000,speed=38+el*.2,H=$("field").clientHeight;
+  spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(1.8,3-el*.01)}
+  for(const i of [...items]){
+    i.y+=speed*dt;i.el.style.top=i.y+"px";
+    if(i.y>H-38){items.splice(items.indexOf(i),1);i.el.remove();missed++;streak=0;score=Math.max(0,score-5);say("Missed −5","#ef4444")}
+  }
+  mark();hud();
+  if(Date.now()>=endAt)return finish();
+  raf=requestAnimationFrame(loop);
+}
+function answer(cat,btn){
+  if(state!=="play"||!items.length)return;
+  const it=items.shift();it.el.remove();
+  const ok=it.c===cat;
+  if(ok){right++;const b=Math.min(streak,10);score+=10+b;streak++;say(b?`+${10+b}  🔥${streak}`:"+10","#22c55e")}
+  else{wrong++;streak=0;score=Math.max(0,score-5);say("Wrong −5","#ef4444")}
+  btn.classList.add(ok?"ok":"no");setTimeout(()=>btn.classList.remove("ok","no"),250);
+  mark();hud();
+}
+function play(){
+  name=GameCommon.id;
+  items.forEach(i=>i.el.remove());items=[];score=streak=right=wrong=missed=0;
+  state="play";startAt=Date.now();endAt=startAt+DUR;spawnT=0;lastT=performance.now();
+  $("ov").classList.add("hide");hud();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function finish(){
+  state="over";cancelAnimationFrame(raf);hud();
+  const tot=right+wrong+missed;
+  last={name,score,right,acc:tot?Math.round(right/tot*100):0};
+  board.push(last);board.sort((a,b)=>b.score-a.score||b.right-a.right);
+  panel(true);GameCommon.end(score);
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function table(){
+  if(!board.length)return"";
+  const rank=b=>1+board.filter(x=>x.score>b.score).length;
+  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Player</th><th>Score</th><th>Sorted</th><th>Acc.</th></tr>`+
+  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
+}
+function panel(over){
+  const p=$("panel");
+  if(over){
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} sorted · ${wrong} wrong · ${missed} missed. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    <button id="go">Next player ▶</button>
+    <button class="alt" id="rs">🏠 Return home</button>`;
+    $("rs").onclick=()=>GameCommon.goHome();
+  }else{
+    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall slowly from the top. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL &amp; Data</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 2 minutes, highest score wins.</p>
+    <p><b>+10</b> per correct sort, plus a streak bonus up to +10 · <b>−5</b> for a wrong sort or a missed term.</p>
+    <button id="go">Start ▶</button>${table()}`;
+  }
+  $("go").onclick=()=>GameCommon.begin(play);$("ov").classList.remove("hide");
+}
+panel(false);
+</script>
+</body>
+</html>

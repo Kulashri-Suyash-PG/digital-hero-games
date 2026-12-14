@@ -80,7 +80,7 @@ const P=[
 /* SQL */
 ["SQL","🗄️💬","sql"],["TABLE","🪑🍽️","sql"],["QUERY","❓🗃️","sql"],["DATABASE","🛢️","sql"],["JOIN","🔗🗂️","sql"],["DATA LAKE","💾🏞️","sql"],["PYTHON","🐍","sql"],
 /* Data Science */
-["MACHINE LEARNING","🤖📚","ds"],["DEEP LEARNING","🧠🕸️","ds"],["ALGORITHM","🧮➡️","ds"],["PREDICTION","🔮📈","ds"],["ANALYSIS","🔬📈","ds"],
+["MACHINE LEARNING","🤖📚","ds"],["DEEP LEARNING","🧠🕸️","ds"],["ALGORITHM","🧮➡️","ds"],["PREDICTION","🔮📈","ds"],["ANALYSIS","🔬📈","pdp"],
 /* Copilot & Agentic AI */
 ["COPILOT","🧑‍✈️✨","cop"],["CHAT BOT","💬🤖","cop"],["AGENT","🕵️","cop"],
 /* Cyber Security */
@@ -145,13 +145,14 @@ function finish(){
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function table(){
   if(!board.length)return"";
-  return `<table><tr><th>#</th><th>Player</th><th>Score</th><th>Decoded</th><th>Acc.</th></tr>`+
-  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${i?i+1:"🏆"}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
+  const rank=b=>1+board.filter(x=>x.score>b.score).length;
+  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Player</th><th>Score</th><th>Decoded</th><th>Acc.</th></tr>`+
+  board.map((b,i)=>`<tr class="${b===last&&state==="over"?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.right}</td><td>${b.acc}%</td></tr>`).join("")+`</table>`;
 }
 function panel(over){
   const p=$("panel");
   if(over){
-    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} decoded · ${wrong} wrong · ${skipped} skipped. Leader: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    p.innerHTML=`<h2>Time’s up, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} decoded · ${wrong} wrong · ${skipped} skipped. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
     <button id="go">Next player ▶</button>
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();

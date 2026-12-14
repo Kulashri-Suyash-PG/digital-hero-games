@@ -1,2 +1,7 @@
 #!/bin/sh
-cd "$(dirname "$0")" && python3 server.py
+cd "$(dirname "$0")" || exit 1
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 server.py "$@"
+else
+  exec python server.py "$@"
+fi

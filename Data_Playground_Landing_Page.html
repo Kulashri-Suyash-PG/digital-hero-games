@@ -30,10 +30,11 @@ html:fullscreen body::-webkit-scrollbar {
   width: 0;
   height: 0;
 }
+.leave-box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:400px}.leave-box h2{margin:0 0 8px}.leave-box p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.5}.leave-row button.danger{background:#dc2626;color:#fff;border:0}
 .dash-gate{position:fixed;inset:0;background:#050816f2;display:none;align-items:center;justify-content:center;z-index:30;padding:16px}.dash-gate.open{display:flex}.dash-box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:380px}.dash-box h2{margin:0 0 6px}.dash-box p{margin:0 0 14px;color:var(--muted);font-size:14px}.dash-box input{width:100%;font:inherit;background:#0c1328;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px}.dash-err{color:#f87171;font-size:13px;min-height:20px;margin-top:6px;font-weight:600}.dash-row{display:flex;gap:8px;margin-top:10px}.dash-row button{flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;border:1px solid #394665;background:#17213a;color:#eaf0ff}.dash-row .go{border:0;background:linear-gradient(135deg,var(--cyan),var(--violet));color:#0b1224}
 </style></head><body>
 <div class="shell"><nav class="nav"><div class="brand"><span class="brand-mark">✦</span><span>DATA PLAYGROUND</span></div><div class="nav-actions"><span class="nav-tag">The learning arcade</span><button class="nav-fullscreen" type="button" onclick="openDash()" title="Admin dashboard (password protected)">🔒 <span>Dashboard</span></button><button class="nav-fullscreen" type="button" onclick="togglePageFullscreen()" title="Toggle landing page full screen"><span id="navFsIcon">⛶</span> <span id="navFsText">Full screen</span></button></div></nav>
-<header class="hero"><div class="eyebrow">LEARN · PLAY · COMPETE</div><h1>Big ideas.<br><span class="gradient">Small games.</span></h1><p>Welcome to your data and tech game zone. Pick a challenge, sharpen your skills, and see how high you can score. Every game opens right here.</p><div class="hero-actions"><button class="primary" onclick="document.getElementById('games').scrollIntoView({behavior:'smooth'})">Explore games ↓</button><button class="secondary" onclick="GameCommon.players.generate()">🪪 Generate Player ID</button><button class="secondary" onclick="GameCommon.players.forgot()">🔎 Forgot my ID</button><span class="hero-note">4 quick ways to play smarter</span></div></header>
+<header class="hero"><div class="eyebrow">LEARN · PLAY · COMPETE</div><h1>Big ideas.<br><span class="gradient">Small games.</span></h1><p>Welcome to your data and tech game zone. Pick a challenge, sharpen your skills, and see how high you can score. Every game opens right here.</p><div class="hero-actions"><button class="primary" onclick="document.getElementById('games').scrollIntoView({behavior:'smooth'})">Explore games ↓</button><button class="secondary" onclick="GameCommon.players.generate()">🪪 Generate Player ID</button><span class="hero-note">4 quick ways to play smarter</span></div></header>
 <section id="games"><div class="section-head"><div><h2>Choose your game</h2><p>Tap any card to jump straight into the action.</p></div><span class="count">04 GAMES AVAILABLE</span></div><div class="grid"><article class="game-card" data-kind="genie" tabindex="0" role="button" aria-label="Play Guess the Tech" onclick="openGame('genie')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGame('genie')}">
   <div class="preview genie"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🧞</span></div><div class="genie-orb">🧞</div><div class="speech">I’m thinking of a tech term…</div><div class="spark s1">✦</div><div class="spark s2">✧</div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
   <div class="card-copy"><div class="card-title"><h2>Guess the Tech</h2><span class="arrow">↗</span></div><p>Think of a tech concept. The Genie asks smart questions and tries to guess it.</p><div class="card-foot"><span>AI • Akinator-style</span><span class="launch">Play now <b>→</b></span></div></div>
@@ -50,9 +51,10 @@ html:fullscreen body::-webkit-scrollbar {
   <div class="preview emoji"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🧩</span></div><div class="emoji-puzzle">🪵 📝</div><div class="answer-pills"><i>LOGS</i><i>HISTORY</i><i>ALARMS</i></div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
   <div class="card-copy"><div class="card-title"><h2>Emoji Decoder</h2><span class="arrow">↗</span></div><p>Decode emoji clues into the right technology term.</p><div class="card-foot"><span>Quiz • 2 min</span><span class="launch">Play now <b>→</b></span></div></div>
 </article></div></section>
-<footer class="footer"><span>✦ DATA PLAYGROUND · MINI GAMES ARCADE</span><span>Made for curious minds. Play, learn, repeat.</span><span class="admin-tools"><button onclick="GameCommon.admin.download()">⬇ Download scores</button><button onclick="GameCommon.admin.downloadPlayers()">⬇ Download player info</button><button onclick="GameCommon.admin.reset()">🔄 Reset scores</button></span></footer></div>
+<footer class="footer"><span>✦ DATA PLAYGROUND · MINI GAMES ARCADE</span><span>Made for curious minds. Play, learn, repeat.</span></footer></div>
 <div class="dash-gate" id="dashGate"><div class="dash-box"><h2>🔒 Admin dashboard</h2><p>Enter the admin password to open player info and scores.</p><input id="dashPw" type="password" placeholder="Password" autocomplete="off"><div class="dash-err" id="dashErr"></div><div class="dash-row"><button type="button" onclick="closeDash()">Cancel</button><button type="button" class="go" id="dashGo" onclick="submitDash()">Open dashboard</button></div></div></div>
-<div class="modal" id="gameModal" role="dialog" aria-modal="true" aria-label="Game window"><div class="modal-bar"><div><span class="modal-title" id="modalTitle">Game</span><span class="modal-hint">Your game is running locally in this window.</span></div><div class="modal-controls"><button id="mFs" onclick="togglePageFullscreen()">⛶ Full screen</button><button id="mClose" onclick="closeGame()">✕ Close</button></div></div><iframe id="gameFrame" title="Selected game"></iframe></div>
+<div class="dash-gate" id="leaveGate"><div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle"><h2 id="leaveTitle">Leave this game?</h2><p>Your attempt is already in use. If you leave now, your current score is saved as <b>left early</b> and you <b>cannot play this game again</b>.</p><div class="dash-row leave-row"><button type="button" class="go" id="leaveStay">Keep playing</button><button type="button" class="danger" id="leaveGo">Leave game</button></div></div></div>
+<div class="modal" id="gameModal" role="dialog" aria-modal="true" aria-label="Game window"><div class="modal-bar"><div><span class="modal-title" id="modalTitle">Game</span><span class="modal-hint">Your game is running locally in this window.</span></div><div class="modal-controls"><button id="mFs" onclick="togglePageFullscreen()">⛶ Full screen</button><button id="mClose" onclick="requestClose()">✕ Close</button></div></div><iframe id="gameFrame" title="Selected game"></iframe></div>
 <script>
 const GAMES=[
   {title:"Guess the Tech",kind:"genie",file:"guess_the_tech.html"},
@@ -63,8 +65,15 @@ const GAMES=[
 const modal=document.getElementById('gameModal'),frame=document.getElementById('gameFrame');
 function openGame(kind){const g=GAMES.find(x=>x.kind===kind);if(!g)return;frame.removeAttribute('srcdoc');frame.src=encodeURI(g.file);document.getElementById('modalTitle').textContent=g.title;modal.classList.add('open');document.body.style.overflow='hidden';}
 function togglePageFullscreen(){if(!document.fullscreenElement){(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);}else{(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);}}
-function closeGame(){modal.classList.remove('open');frame.removeAttribute('src');frame.srcdoc='';document.body.style.overflow='';document.documentElement.style.overflow='';}
-window.addEventListener('message',e=>{if(e.data&&e.data.type==='dp-close-game'&&e.source===frame.contentWindow)closeGame()});
+function gameActive(){try{return !!(frame.contentWindow&&frame.contentWindow.GameCommon&&frame.contentWindow.GameCommon.isActive())}catch(e){return false}}
+const leaveGate=document.getElementById('leaveGate');
+/* Every way of closing a game (✕ Close, tap on the dark border, Esc, the game's own Home button) comes through here. */
+function requestClose(){if(!modal.classList.contains('open'))return;if(gameActive()){leaveGate.classList.add('open');document.getElementById('leaveStay').focus()}else closeGame()}
+document.getElementById('leaveStay').onclick=()=>leaveGate.classList.remove('open');
+document.getElementById('leaveGo').onclick=()=>{leaveGate.classList.remove('open');closeGame()};
+window.addEventListener('beforeunload',e=>{if(gameActive()){e.preventDefault();e.returnValue=''}});
+function closeGame(){leaveGate.classList.remove('open');modal.classList.remove('open');frame.removeAttribute('src');frame.srcdoc='';document.body.style.overflow='';document.documentElement.style.overflow='';}
+window.addEventListener('message',e=>{if(e.data&&e.data.type==='dp-close-game'&&e.source===frame.contentWindow)requestClose()});
 function toggleFullscreen(){togglePageFullscreen()}
 /* Full screen belongs to the whole page, so closing a game never leaves it. */
 function updateFsUi(){
@@ -75,22 +84,22 @@ function updateFsUi(){
   document.getElementById('navFsText').textContent=fs?'Close full screen':'Full screen';
 }
 document.addEventListener('fullscreenchange',updateFsUi);document.addEventListener('webkitfullscreenchange',updateFsUi);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))closeGame()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){if(leaveGate.classList.contains('open'))leaveGate.classList.remove('open');else requestClose()}});
 /* Password-protected dashboard link. Relative URLs only, so it works from any device that can open this page. */
 const dashGate=document.getElementById('dashGate'),dashPw=document.getElementById('dashPw'),dashErr=document.getElementById('dashErr');
-function openDash(){try{sessionStorage.removeItem('dp.admin')}catch(e){}dashPw.value='';dashErr.textContent='';dashGate.classList.add('open');setTimeout(()=>dashPw.focus(),50)}
+function openDash(){try{sessionStorage.removeItem('dp.token')}catch(e){}dashPw.value='';dashErr.textContent='';dashGate.classList.add('open');setTimeout(()=>dashPw.focus(),50)}
 function closeDash(){dashGate.classList.remove('open')}
 function submitDash(){
   const pw=dashPw.value;if(!pw){dashErr.textContent='Enter the password.';return}
   dashErr.textContent='Checking…';
-  fetch('api/admin/data',{headers:{'X-Admin-Password':pw}}).then(r=>{
-    if(r.status===401){dashErr.textContent='Incorrect password.';return}
-    if(!r.ok)throw new Error('server');
-    try{sessionStorage.setItem('dp.admin',pw)}catch(e){}
-    location.href='dashboard.html';
-  }).catch(()=>{dashErr.textContent='Cannot reach the server. Make sure server.py is running.'});
+  fetch('api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
+    .then(r=>r.json().catch(()=>({})).then(d=>{
+      if(r.ok&&d.token){try{sessionStorage.setItem('dp.token',d.token)}catch(e){}location.href='dashboard.html';return}
+      dashErr.textContent=d.message||'Login failed.';
+    }))
+    .catch(()=>{dashErr.textContent='Cannot reach the server. Make sure server.py is running.'});
 }
 dashPw.addEventListener('keydown',e=>{if(e.key==='Enter')submitDash();if(e.key==='Escape')closeDash()});
 dashGate.addEventListener('click',e=>{if(e.target===dashGate)closeDash()});
-modal.addEventListener('click',e=>{if(e.target===modal)closeGame()});
+modal.addEventListener('click',e=>{if(e.target===modal)requestClose()});
 </script><script src="game-common.js"></script></body></html>
