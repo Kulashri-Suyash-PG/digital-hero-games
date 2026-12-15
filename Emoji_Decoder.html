@@ -49,7 +49,7 @@ tr.me td{font-weight:800;color:var(--acc)}
     <div class="stats">
       <div class="pill"><small>Score</small><span id="sc">0</span></div>
       <div class="pill"><small>Streak</small><span id="st">0</span></div>
-      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>1:00</span></div>
     </div>
   </div>
   <div id="stage"><div id="emo">🧠🕸️</div></div>
@@ -66,12 +66,12 @@ GameCommon.init({
  "scoreLabel": "Score",
  "rules": [
   "Each emoji puzzle describes a term from our tools and apps.",
-  "Pick the right answer from 4 options (keys 1–4 work too). You have <b>2 minutes</b>.",
+  "Pick the right answer from 4 options (keys 1–4 work too). You have <b>1 minute</b>.",
   "<b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus.",
   "<b>−3</b> for a wrong answer, <b>−2</b> for skipping."
  ]
 });
-const DUR=120000;
+const DUR=60000;
 const P=[
 /* Microsoft 365 */
 ["OFFICE 365","🏢3️⃣6️⃣5️⃣","o365"],["SHAREPOINT","📂🤝","o365"],["POWER APP","⚡📱","o365"],["POWER BI","📊⚡","o365"],["POWER AUTOMATE","⚙️🔁","o365"],["MICROSOFT FORMS","📝✅","o365"],
@@ -94,7 +94,7 @@ let state="idle",queue=[],hist=[],cur=null,lock=false,score=0,streak=0,right=0,w
 
 function hud(){
   $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
-  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):120;
+  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):60;
   $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   $("tm").classList.toggle("low",state==="play"&&s<=15);
 }
@@ -157,7 +157,7 @@ function panel(over){
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();
   }else{
-    p.innerHTML=`<h2>Decode the emoji!</h2><p>Each emoji puzzle describes a term from our tools and apps. Pick the right answer. 2 minutes, highest score wins.</p>
+    p.innerHTML=`<h2>Decode the emoji!</h2><p>Each emoji puzzle describes a term from our tools and apps. Pick the right answer. 1 minute, highest score wins.</p>
     <p><b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus · <b>−3</b> wrong · <b>−2</b> skip.</p>
     <button id="go">Start ▶</button>${table()}`;
   }

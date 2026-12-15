@@ -54,7 +54,7 @@ tr.me td{font-weight:800;color:var(--acc)}
     <h1>🔎 Data Word Hunt</h1>
     <div class="stats">
       <div class="pill" id="sc"><small>Found</small><span>0/9</span></div>
-      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>1:00</span></div>
     </div>
   </div>
   <div id="play"><div id="words"></div><div id="grid"></div></div>
@@ -72,10 +72,10 @@ GameCommon.init({
   "<b>9 words</b> from our tools and apps are hidden in the letter grid. The list below the grid shows what to find.",
   "Drag across letters in a straight line: <b>left to right</b>, <b>top to bottom</b> or <b>diagonally from top-left to bottom-right</b>. No backwards words.",
   "A found word lights up in the grid and is crossed off the list. The grid is <b>reshuffled for every player</b>.",
-  "Find as many as you can within <b>2 minutes</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
+  "Find as many as you can within <b>1 minute</b>. Your score is the <b>number of words found</b>; ties go to the faster last find."
  ]
 });
-const N=14, DUR=120000; /* 14 columns so MICROSOFT FORMS (14) and POWER AUTOMATE (13) fit */
+const N=14, DUR=60000; /* 14 columns so MICROSOFT FORMS (14) and POWER AUTOMATE (13) fit */
 const GROUPS=[
  [["SHAREPOINT","SHAREPOINT"],["POWERBI","POWER BI"],["MICROSOFTFORMS","MICROSOFT FORMS"],["POWERAPP","POWER APP"],["OUTLOOK","OUTLOOK"],["POWERAUTOMATE","POWER AUTOMATE"]],
  [["ACTIONPLAN","ACTION PLAN"],["DMSKPI","DMS KPI"],["SAFETY","SAFETY"],["QUALITY","QUALITY"]],
@@ -228,7 +228,7 @@ function showPanel(over){
     <div class="row"><button id="go">Next player ▶</button></div>
     <div class="row"><button class="alt" id="nw">🏠 Return home</button></div>`;
   }else{
-    p.innerHTML=`<h2>Find the hidden words</h2><p>9 words from our tools and apps are hidden in a fresh, random grid. You have <b>2 minutes</b>. Most words wins.</p>
+    p.innerHTML=`<h2>Find the hidden words</h2><p>9 words from our tools and apps are hidden in a fresh, random grid. You have <b>1 minute</b>. Most words wins.</p>
     <button id="go">Start ▶</button>${table()}`;
   }
   document.getElementById("go").onclick=()=>GameCommon.begin(play);

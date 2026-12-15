@@ -57,6 +57,42 @@ select.q{font:inherit;font-size:13px;background:#0c1328;color:var(--ink);border:
 .tag.left{background:#2b3050}
 td.dim{color:var(--muted)}
 .opt.off{opacity:.45}
+
+.sortbox{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.sortbox select{padding:6px 10px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#17213a;border:1px solid var(--violet);color:#fff;border-radius:12px;padding:10px 16px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw}
+#toast.on{opacity:1;transform:translateX(-50%)}#toast.bad{border-color:var(--bad);background:#3b1d1d;color:#fecaca}
+#rs-body.wide{max-width:640px}
+.plist{max-height:300px;overflow:auto;margin:8px 0;padding-right:4px}
+.plist .opt{margin-bottom:6px}.plist .opt b{color:var(--cyan)}
+.gctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gprog{height:8px;border-radius:99px;background:#0c1328;border:1px solid var(--line);overflow:hidden;margin:4px 0 12px}
+.gprog i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+.decide{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+button.win{font-size:15px;font-weight:850;padding:12px 22px;border:0;color:#0b1224;background:linear-gradient(135deg,#ffd76a,#ff9bd0)}
+button.win.ready{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 26px 4px #ffd76acc}}
+.ok-t{color:var(--ok);font-weight:700}.pend{color:var(--warn)}
+#cele{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 40%,#2a1f5af5,#050816fc 70%);display:flex;align-items:center;justify-content:center;padding:16px;overflow:hidden}
+#cele.hide{display:none}
+#cc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#bal{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.bln{position:absolute;bottom:-160px;width:var(--s);height:calc(var(--s)*1.22);border-radius:50% 50% 50% 50%/58% 58% 42% 42%;background:radial-gradient(circle at 32% 28%,#fff9,transparent 28%),var(--c);animation:rise var(--d) linear var(--dl) infinite;box-shadow:inset -6px -8px 14px #0003}
+.bln::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:70px;background:#ffffff66;transform:translateX(-50%)}
+@keyframes rise{0%{transform:translate(0,0) rotate(-4deg)}50%{transform:translate(var(--x),-60vh) rotate(5deg)}100%{transform:translate(0,-135vh) rotate(-4deg)}}
+.cbox{position:relative;z-index:3;text-align:center;max-width:620px;width:100%;color:#fff}
+.cbox .big{font-size:clamp(30px,7vw,56px);font-weight:900;line-height:1.1;margin:6px 0;background:linear-gradient(135deg,#ffd76a,#ff9bd0,#66e4e8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cbox .sc{font-size:clamp(24px,5vw,38px);font-weight:850;font-variant-numeric:tabular-nums;color:var(--cyan)}
+.cbox .sub{color:#cfd8ff;font-size:14px;margin:4px 0}
+.cbox .trophy{font-size:72px;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:scale(1) rotate(0)}}
+.cbox .drum{font-size:clamp(22px,5vw,34px);font-weight:800}
+.cbox .cnt{font-size:110px;font-weight:900;color:#ffd76a;line-height:1;animation:pop .5s both}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.chips span{background:#ffffff1a;border:1px solid #ffffff33;border-radius:99px;padding:4px 11px;font-size:12px}
+.wcard{margin:8px 0}
+.cbox .rrow{justify-content:center}.cbox .rrow button{flex:0 0 auto;padding:10px 20px}
+@media(prefers-reduced-motion:reduce){button.win.ready,.cbox .trophy,.cbox .cnt{animation:none}}
 </style>
 </head>
 <body>
@@ -68,10 +104,12 @@ td.dim{color:var(--muted)}
 </div></div>
 
 <div id="rs" class="hide"><div id="rs-body"></div></div>
+<div id="cele" class="hide" role="dialog" aria-modal="true"><canvas id="cc"></canvas><div id="bal"></div><div class="cbox" id="cbox"></div></div>
+<div id="toast" role="status"></div>
 
 <div class="shell">
   <header>
-    <div class="brand"><span class="mark">✦</span><span>DATA PLAYGROUND · DASHBOARD</span></div>
+    <div class="brand"><span class="mark">✦</span><span>DATA PLAYGROUND · DASHBOARD <span style="font-size:11px;color:var(--cyan);border:1px solid var(--cyan);border-radius:99px;padding:1px 8px;margin-left:6px">v2 · groups</span></span></div>
     <div class="tools">
       <span id="updated">–</span>
       <label><input type="checkbox" id="auto" checked> auto-refresh</label>
@@ -96,27 +134,44 @@ td.dim{color:var(--muted)}
   <nav class="tabs">
     <button class="tab on" data-t="board">🏆 Leaderboard</button>
     <button class="tab" data-t="game">🎮 By game</button>
+    <button class="tab" data-t="group">👥 By group</button>
     <button class="tab" data-t="players">🪪 Player info</button>
     <button class="tab" data-t="scores">🎯 Scores</button>
+    <span class="sortbox">Sort players:
+      <select class="q" id="sortmode"><option value="new">Newest registered first</option><option value="rank">Rank / ID order</option></select></span>
   </nav>
 
   <section class="card" id="v-board"></section>
   <section class="card" id="v-game" hidden></section>
+  <section class="card" id="v-group" hidden></section>
   <section class="card" id="v-players" hidden>
     <div class="bar"><h2>player_info <span class="muted" style="font-size:13px;font-weight:400" id="pl-count"></span></h2>
-      <input class="q" id="q" placeholder="Search ID, email or department (look up a forgotten ID here)"></div>
+      <div class="gctl"><button id="pl-group" class="win" hidden>👥 Create group</button><input class="q" id="q" placeholder="Search ID, email or department (look up a forgotten ID here)"></div></div>
+    <p class="note">Tick 2 or more players, then press <b>Create group</b>. Newest registrations are on top.</p>
     <div id="pl-body"></div>
   </section>
   <section class="card" id="v-scores" hidden></section>
 </div>
 
 <script>
+window.addEventListener("error",function(e){var w=document.getElementById("warn");if(w){w.hidden=false;w.textContent="⚠ Script error: "+e.message+(e.lineno?" (line "+e.lineno+")":"")}});
 (function(){
   var $=function(id){return document.getElementById(id)};
   var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
-  var token="", data=null, M=null, tab="board", timer=null, filter="", gameSel="", lastOk="";
+  var token="", data=null, M=null, tab="board", timer=null, filter="", psel={}, gameSel="", lastOk="", sortMode="new", groupSel=null, toastT=null, celeStop=null;
   try{token=sessionStorage.getItem("dp.token")||""}catch(e){}
 
+  function toast(msg,bad){var t=$("toast");t.textContent=msg;t.className="on"+(bad?" bad":"");clearTimeout(toastT);toastT=setTimeout(function(){t.className=""},bad?5000:2200)}
+  /* newest registration first (registered_at is 'YYYY-MM-DD HH:MM:SS', so text order = time order) */
+  function byNewest(a,b){return a.registered_at<b.registered_at?1:a.registered_at>b.registered_at?-1:b.player_id-a.player_id}
+  function pname(p){
+    var n=String(p.email||"").split("@")[0].replace(/[._\-+]+/g," ").replace(/\d+$/,"").trim();
+    n=n.replace(/\b[a-z]/g,function(c){return c.toUpperCase()});
+    return n||("Player "+p.player_id);
+  }
+  function ordRows(rows){
+    return sortMode==="new"?rows.slice().sort(function(a,b){return byNewest(a.p,b.p)}):rows;
+  }
   function mmss(s){if(s==null)return"–";return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
   function secs(ms){return ms==null?"–":(ms/1000).toFixed(1)+"s"}
   function pct1(x){return (Math.round(x*10)/10).toFixed(1)}
@@ -149,7 +204,7 @@ td.dim{color:var(--muted)}
   function start(){
     clearInterval(timer);
     timer=setInterval(function(){
-      if(!$("auto").checked||document.hidden||!$("rs").classList.contains("hide"))return;
+      if(!$("auto").checked||document.hidden||!$("rs").classList.contains("hide")||!$("cele").classList.contains("hide"))return;
       load().catch(function(){});
     },8000);
   }
@@ -165,14 +220,16 @@ td.dim{color:var(--muted)}
   /* ---------------------------------------------------------------- model */
   function state(s){return s.completed===1?"done":(s.finished_at===null?"play":"left")}
   function model(){
-    var m={top:{},by:{},rows:[]};
+    var m={top:{},den:{},by:{},rows:[]};
     data.games.forEach(function(g){m.top[g]=0});
     data.scores.forEach(function(s){if(state(s)==="done"&&s.score!==null&&s.score>(m.top[s.game]||0))m.top[s.game]=s.score});
+    /* 100% of a game = its "par" (full marks, set per game in server.py) or the best completed score if that is higher */
+    data.games.forEach(function(g){m.den[g]=Math.max((data.par||{})[g]||0,m.top[g])});
     data.players.forEach(function(p){m.by[p.player_id]={p:p,by:{},total:0,n:0}});
     data.scores.forEach(function(s){
       var r=m.by[s.player_id];if(!r)return;
       r.by[s.game]=s;
-      if(state(s)==="done"&&s.score!==null){r.n++;r.total+=m.top[s.game]>0?s.score/m.top[s.game]*100:0}
+      if(state(s)==="done"&&s.score!==null){r.n++;r.total+=m.den[s.game]>0?Math.min(100,s.score/m.den[s.game]*100):0}
     });
     m.rows=Object.keys(m.by).map(function(k){return m.by[k]});
     /* overall ranking: equal totals (as shown, 1 decimal) share a rank and a medal */
@@ -180,6 +237,8 @@ td.dim{color:var(--muted)}
     m.rows.sort(function(a,b){return b.shown-a.shown||a.p.player_id-b.p.player_id});
     m.rows.forEach(function(r){r.rank=r.n?1+m.rows.filter(function(x){return x.n&&x.shown>r.shown}).length:null});
     /* per-game ranking: score, then the game's tie-break (smaller is better); equal on both = same rank */
+    m.groupOf={};
+    (data.groups||[]).forEach(function(g){g.members.forEach(function(id){m.groupOf[id]=g})});
     m.game={};
     data.games.forEach(function(g){
       var tb=!!data.tiebreak[g];
@@ -202,7 +261,7 @@ td.dim{color:var(--muted)}
     $("s-prog").textContent=play+" · "+left;
     var top=M.rows.reduce(function(m,r){return Math.max(m,r.total)},0);
     $("s-top").textContent=top>0?pct1(top)+" pts":"–";
-    boardView();gameView();playersView();scoresView();
+    boardView();gameView();groupView();playersView();scoresView();
   }
 
   function cell(s,withTb){
@@ -216,11 +275,11 @@ td.dim{color:var(--muted)}
   /* ---------------------------------------------------------------- views */
   function boardView(){
     var h='<div class="bar"><h2>Leaderboard</h2><span class="muted" style="font-size:12px">Completed games only</span></div>'+
-      '<p class="note">Total = each completed game’s score as a percentage of that game’s top score (max 100 per game, so every game counts equally). Players with the same total share a rank. Left-early and live scores are shown but not counted.</p>';
+      '<p class="note">Total = each completed game’s score as a percentage of that game’s full marks (its par score, or the best score if someone beats it), max 100 per game so every game counts equally. Players with the same total share a rank. Left-early and live scores are shown but not counted.</p>';
     if(!M.rows.length){$("v-board").innerHTML=h+'<div class="empty">No players yet.</div>';return}
     h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th>'+
       data.games.map(function(g){return'<th class="num">'+esc(g)+(data.tiebreak[g]?' <span class="muted">(+'+esc(data.tiebreak[g].toLowerCase())+')</span>':"")+'</th>'}).join("")+'<th class="num">Done</th><th class="num">Total pts</th></tr></thead><tbody>';
-    M.rows.forEach(function(r){
+    ordRows(M.rows).forEach(function(r){
       h+='<tr><td>'+medal(r.rank,r.total>0)+'</td><td class="id">'+r.p.player_id+'</td><td>'+esc(r.p.department)+'</td>'+
         data.games.map(function(g){return'<td class="num">'+cell(r.by[g],true)+'</td>'}).join("")+
         '<td class="num muted">'+r.n+'/'+data.games.length+'</td><td class="num"><b>'+pct1(r.total)+'</b></td></tr>';
@@ -233,14 +292,14 @@ td.dim{color:var(--muted)}
     if(!gameSel||data.games.indexOf(gameSel)<0)gameSel=data.games[0];
     var g=gameSel,tb=data.tiebreak[g],L=M.game[g];
     var h='<div class="bar"><h2>Ranking by game</h2><select class="q" id="gsel">'+data.games.map(function(x){return'<option'+(x===g?' selected':'')+'>'+esc(x)+'</option>'}).join("")+'</select></div>'+
-      '<p class="note">Completed games only. Top score so far: <b>'+M.top[g]+'</b> (max possible '+data.maxima[g]+').'+(tb?' Ties are broken by <b>'+esc(tb.toLowerCase())+'</b> (faster wins); the same score and time share a rank.':' Equal scores share a rank.')+'</p>';
+      '<p class="note">Completed games only. Top score so far: <b>'+M.top[g]+'</b>. Counts as 100% (full marks): <b>'+M.den[g]+'</b> (max possible '+data.maxima[g]+').'+(tb?' Ties are broken by <b>'+esc(tb.toLowerCase())+'</b> (faster wins); the same score and time share a rank.':' Equal scores share a rank.')+'</p>';
     if(!L.length)h+='<div class="empty">No completed games yet.</div>';
     else{
-      h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th><th class="num">Score</th>'+(tb?'<th class="num">'+esc(tb)+'</th>':"")+'<th class="num">% of top</th><th class="num">Time</th></tr></thead><tbody>';
-      L.forEach(function(s){
+      h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Department</th><th class="num">Score</th>'+(tb?'<th class="num">'+esc(tb)+'</th>':"")+'<th class="num">% of full marks</th><th class="num">Time</th></tr></thead><tbody>';
+      (sortMode==="new"?L.slice().sort(function(a,b){return byNewest(M.by[a.player_id].p,M.by[b.player_id].p)}):L).forEach(function(s){
         var p=M.by[s.player_id];
         h+='<tr><td>'+medal(s._rank,s.score>0)+'</td><td class="id">'+s.player_id+'</td><td>'+esc(p?p.p.department:"")+'</td><td class="num"><b>'+s.score+'</b></td>'+(tb?'<td class="num">'+secs(s.tiebreak_ms)+'</td>':"")+
-          '<td class="num">'+(M.top[g]>0?pct1(s.score/M.top[g]*100):"0.0")+'%</td><td class="num">'+mmss(s.time_played_sec)+'</td></tr>';
+          '<td class="num">'+(M.den[g]>0?pct1(Math.min(100,s.score/M.den[g]*100)):"0.0")+'%</td><td class="num">'+mmss(s.time_played_sec)+'</td></tr>';
       });
       h+='</tbody></table></div>';
     }
@@ -251,27 +310,220 @@ td.dim{color:var(--muted)}
   /* The search box is built once and never re-created, so auto-refresh cannot steal its focus. */
   function playersView(){
     var q=filter.toLowerCase();
+    Object.keys(psel).forEach(function(k){if(!M.by[k]||M.groupOf[k])delete psel[k]});
     var list=data.players.filter(function(p){return!q||String(p.player_id).indexOf(q)>-1||p.email.toLowerCase().indexOf(q)>-1||p.department.toLowerCase().indexOf(q)>-1});
+    list.sort(sortMode==="new"?byNewest:function(a,b){return a.player_id-b.player_id});
     $("pl-count").textContent="· "+list.length+" of "+data.players.length;
-    if(!list.length){$("pl-body").innerHTML='<div class="empty">No players found.</div>';return}
-    var h='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Email</th><th>Department</th><th>Registered</th><th class="num">Games played</th><th>Action</th></tr></thead><tbody>';
+    if(!list.length){$("pl-body").innerHTML='<div class="empty">No players found.</div>';updPsel();return}
+    var h='<div class="wrap"><table><thead><tr><th><input type="checkbox" id="pl-all" title="Select all visible"></th><th>Player ID</th><th>Email</th><th>Department</th><th>Registered</th><th>Group</th><th class="num">Games played</th><th>Action</th></tr></thead><tbody>';
     list.forEach(function(p){
       var n=data.scores.filter(function(s){return s.player_id===p.player_id}).length;
-      h+='<tr><td class="id">'+p.player_id+'</td><td>'+esc(p.email)+'</td><td>'+esc(p.department)+'</td><td class="muted">'+esc(p.registered_at)+'</td><td class="num">'+n+' / '+data.games.length+'</td><td><button class="x rsb" data-pid="'+p.player_id+'"'+(n?'':' disabled')+'>↺ Reset score</button></td></tr>';
+      var pg=M.groupOf[p.player_id];
+      h+='<tr><td><input type="checkbox" class="pck" data-pid="'+p.player_id+'"'+(psel[p.player_id]?' checked':'')+(pg?' disabled title="Already in a group"':'')+'></td><td class="id">'+p.player_id+'</td><td>'+esc(p.email)+'</td><td>'+esc(p.department)+'</td><td class="muted">'+esc(p.registered_at)+'</td><td>'+(pg?'<span class="tag">'+esc(pg.name)+'</span> <span class="muted">ID '+pg.group_id+'</span>':'<span class="muted">–</span>')+'</td><td class="num">'+n+' / '+data.games.length+'</td><td><button class="x rsb" data-pid="'+p.player_id+'"'+(n?'':' disabled')+'>↺ Reset score</button></td></tr>';
     });
     $("pl-body").innerHTML=h+'</tbody></table></div>';
     Array.prototype.forEach.call($("pl-body").querySelectorAll(".rsb"),function(b){b.onclick=function(){openReset(b.dataset.pid)}});
+    updPsel();
   }
 
   function scoresView(){
     var h='<div class="bar"><h2>scores <span class="muted" style="font-size:13px;font-weight:400">· '+data.scores.length+' rows</span></h2></div>';
     if(!data.scores.length){$("v-scores").innerHTML=h+'<div class="empty">No games played yet.</div>';return}
-    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Game</th><th class="num">Score</th><th class="num">Tie-break</th><th class="num">Rank</th><th class="num">Time</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
-    data.scores.forEach(function(s){
-      h+='<tr><td class="id">'+s.player_id+'</td><td>'+esc(s.game)+'</td><td class="num">'+cell(s,false)+'</td><td class="num">'+(data.tiebreak[s.game]?secs(s.tiebreak_ms):'<span class="muted">–</span>')+'</td><td class="num">'+(s._rank||'<span class="muted">–</span>')+'</td><td class="num">'+mmss(s.time_played_sec)+'</td>'+
+    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Registered</th><th>Game</th><th class="num">Score</th><th class="num">Tie-break</th><th class="num">Rank</th><th class="num">Time</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
+    var gi=function(g){return data.games.indexOf(g)};
+    var SL=sortMode==="new"?data.scores.slice().sort(function(a,b){var pa=M.by[a.player_id],pb=M.by[b.player_id];return(pa&&pb?byNewest(pa.p,pb.p):0)||gi(a.game)-gi(b.game)}):data.scores;
+    SL.forEach(function(s){
+      var pr=M.by[s.player_id];
+      h+='<tr><td class="id">'+s.player_id+'</td><td class="muted">'+esc(pr?pr.p.registered_at:"")+'</td><td>'+esc(s.game)+'</td><td class="num">'+cell(s,false)+'</td><td class="num">'+(data.tiebreak[s.game]?secs(s.tiebreak_ms):'<span class="muted">–</span>')+'</td><td class="num">'+(s._rank||'<span class="muted">–</span>')+'</td><td class="num">'+mmss(s.time_played_sec)+'</td>'+
         '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td></tr>';
     });
     $("v-scores").innerHTML=h+'</tbody></table></div>';
+  }
+
+  /* ---------------------------------------------------------------- groups */
+  function switchTab(t){var b=document.querySelector('.tab[data-t="'+t+'"]');if(b)b.click()}
+  function grpStats(g){
+    var rows=g.members.map(function(id){return M.by[id]}).filter(Boolean),G=data.games.length;
+    var done=rows.reduce(function(a,r){return a+r.n},0),pend=rows.filter(function(r){return r.n<G});
+    rows.forEach(function(r){r.grank=r.n?1+rows.filter(function(x){return x.n&&x.shown>r.shown}).length:null});
+    return{rows:rows,done:done,total:rows.length*G,pend:pend,ready:rows.length>=2&&!pend.length,started:rows.some(function(r){return Object.keys(r.by).length>0})};
+  }
+  function groupView(){
+    var host=$("v-group"),groups=data.groups||[];
+    if(document.activeElement&&document.activeElement.id==="gpsel")return;   /* don't close an open drop-down on auto-refresh */
+    if(!groups.length){
+      host.innerHTML='<div class="bar"><h2>Group scores</h2><div class="gctl"><button id="g-new">＋ New group</button></div></div>'+
+        '<div class="empty">No groups yet.<br>Group 2 or more players who will compete against each other. The newest players are listed first when you pick them.</div>';
+      host.__h=null;$("g-new").onclick=function(){openGroupEditor(null)};
+      return;
+    }
+    if(!groups.some(function(x){return x.group_id===groupSel}))groupSel=groups[0].group_id;
+    var g=groups.filter(function(x){return x.group_id===groupSel})[0],st=grpStats(g),G=data.games.length;
+    var rows=sortMode==="new"?st.rows.slice().sort(function(a,b){return byNewest(a.p,b.p)}):st.rows.slice().sort(function(a,b){return b.shown-a.shown||a.p.player_id-b.p.player_id});
+    var h='<div class="bar"><h2>Group scores</h2><div class="gctl"><select class="q" id="gpsel">'+
+      groups.map(function(x){return'<option value="'+x.group_id+'"'+(x.group_id===g.group_id?' selected':'')+'>'+esc(x.name)+' (ID '+x.group_id+') · '+x.members.length+' players</option>'}).join("")+'</select>'+
+      '<button id="g-new">＋ New group</button><button id="g-edit">✎ Edit</button><button id="g-del" class="danger">🗑 Delete</button></div></div>'+
+      '<p class="note">Same scoring as the main leaderboard (each completed game as a % of that game’s full marks), but only for the players in this group. Left-early and live scores are shown but not counted.</p>'+
+      '<div class="note">Games completed in this group: <b>'+st.done+' / '+st.total+'</b></div><div class="gprog"><i style="width:'+(st.total?Math.round(st.done/st.total*100):0)+'%"></i></div>';
+    h+='<div class="wrap"><table><thead><tr><th>#</th><th>Player ID</th><th>Name</th><th>Department</th>'+
+      data.games.map(function(x){return'<th class="num">'+esc(x)+(data.tiebreak[x]?' <span class="muted">(+'+esc(data.tiebreak[x].toLowerCase())+')</span>':"")+'</th>'}).join("")+'<th class="num">Done</th><th class="num">Total pts</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      h+='<tr><td>'+medal(r.grank,r.total>0)+'</td><td class="id">'+r.p.player_id+'</td><td>'+esc(pname(r.p))+'</td><td>'+esc(r.p.department)+'</td>'+
+        data.games.map(function(x){return'<td class="num">'+cell(r.by[x],true)+'</td>'}).join("")+'<td class="num muted">'+r.n+'/'+G+'</td><td class="num"><b>'+pct1(r.total)+'</b></td></tr>';
+    });
+    h+='</tbody></table></div><div class="decide"><button id="g-win" class="win'+(st.started?' ready':'')+'"'+(st.started?'':' disabled')+'>🏆 Decide winner</button><span class="note" style="margin:0">'+
+      (st.ready?'<span class="ok-t">✅ Everyone has completed all '+G+' games.</span>':st.started?'<span class="pend">Winner is decided on the totals right now (completed games only). Still to finish: '+st.pend.map(function(r){return r.p.player_id+' ('+(G-r.n)+' left)'}).join(', ')+'</span>':'<span class="pend">Available as soon as any player in this group starts a game.</span>')+'</span></div>';
+    if(host.__h===h)return;                      /* nothing changed: leave the page alone (keeps clicks and animation steady) */
+    host.__h=h;host.innerHTML=h;
+    var cur=function(){return(data.groups||[]).filter(function(x){return x.group_id===groupSel})[0]};
+    $("gpsel").onchange=function(){groupSel=+$("gpsel").value;groupView()};
+    $("g-new").onclick=function(){openGroupEditor(null)};
+    $("g-edit").onclick=function(){var c=cur();if(c)openGroupEditor(c)};
+    $("g-del").onclick=function(){var c=cur();if(c)openGroupDelete(c)};
+    $("g-win").onclick=function(){var c=cur();if(c)decideWinner(c)};
+  }
+
+  function openGroupEditor(g){
+    var sel={};(g?g.members:[]).forEach(function(id){sel[id]=1});
+    var pls=data.players.slice().sort(byNewest);
+    $("rs-body").className="wide";
+    $("rs-body").innerHTML='<h2>'+(g?'✎ Edit group':'👥 New group')+'</h2><p>Tick <b>2 or more</b> players who will compete against each other. Newest registrations are at the top. A player can only be in one group.</p>'+
+      '<input class="q" style="width:100%;margin-bottom:8px" id="gn" maxlength="40" placeholder="Group name (optional, e.g. Team A)">'+
+      '<input class="q" style="width:100%" id="gs" placeholder="Search ID, email or department">'+
+      '<div class="plist" id="gl"></div><div class="note" id="gc"></div><div id="rs-err"></div>'+
+      '<div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="go">Save group</button></div>';
+    $("gn").value=g?g.name:"";
+    $("rs").classList.remove("hide");
+    function count(){var n=Object.keys(sel).length;$("gc").textContent=n+" selected"+(n<2?" · pick at least 2":"");$("rs-go").disabled=n<2}
+    function paint(){
+      var q=$("gs").value.toLowerCase();
+      var list=pls.filter(function(p){return!q||String(p.player_id).indexOf(q)>-1||p.email.toLowerCase().indexOf(q)>-1||p.department.toLowerCase().indexOf(q)>-1});
+      $("gl").innerHTML=list.map(function(p){
+        var og=M.groupOf[p.player_id],taken=og&&(!g||og.group_id!==g.group_id);
+        return'<label class="opt'+(taken?' off':'')+'"><input type="checkbox" data-id="'+p.player_id+'"'+(sel[p.player_id]?' checked':'')+(taken?' disabled':'')+'><span><b>'+p.player_id+'</b> '+esc(p.email)+' · '+esc(p.department)+'</span><em>'+(taken?'in '+esc(og.name):esc(p.registered_at))+'</em></label>';
+      }).join("")||'<div class="empty">No players found.</div>';
+      count();
+    }
+    $("gl").onchange=function(e){var c=e.target;if(c&&c.dataset&&c.dataset.id){if(c.checked)sel[c.dataset.id]=1;else delete sel[c.dataset.id];count()}};
+    $("gs").oninput=paint;paint();
+    $("rs-cancel").onclick=function(){$("rs").classList.add("hide");$("rs-body").className=""};
+    $("rs-go").onclick=function(){
+      $("rs-go").disabled=true;$("rs-err").textContent="Saving…";
+      req("POST","/api/admin/group_save",{group_id:g?g.group_id:undefined,name:$("gn").value,player_ids:Object.keys(sel).map(Number)}).then(function(j){
+        groupSel=j.group_id;return load().catch(function(){});
+      }).then(function(){$("rs").classList.add("hide");$("rs-body").className="";toast("Group saved");switchTab("group")})
+      .catch(function(e){count();resetFail(e,$("rs-err"))});
+    };
+  }
+  function updPsel(){
+    var n=Object.keys(psel).length,b=$("pl-group");
+    b.hidden=!n;b.textContent="👥 Create group from "+n+" selected"+(n<2?" (pick 2+)":"");b.disabled=n<2;
+    var all=$("pl-all");
+    if(all){var cks=document.querySelectorAll("#pl-body .pck:not(:disabled)"),on=document.querySelectorAll("#pl-body .pck:not(:disabled):checked");all.checked=cks.length>0&&cks.length===on.length;all.disabled=!cks.length}
+  }
+  function openCreateGroup(){
+    var ids=Object.keys(psel).map(Number).sort(function(a,b){return a-b});
+    if(ids.length<2){toast("Tick at least 2 players.",true);return}
+    $("rs-body").className="";
+    $("rs-body").innerHTML='<h2>👥 Create group</h2><p><b>'+ids.length+' players:</b> '+ids.join(", ")+'<br>A random 4-digit Group ID is generated for you.</p>'+
+      '<input class="q" style="width:100%" id="gn" maxlength="40" placeholder="Group name (e.g. Team A)"><div id="rs-err"></div>'+
+      '<div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="go">Create group</button></div>';
+    $("rs").classList.remove("hide");$("gn").focus();
+    $("rs-cancel").onclick=function(){$("rs").classList.add("hide")};
+    function go(){
+      var nm=$("gn").value.trim();
+      if(!nm){$("rs-err").textContent="Please enter a group name.";$("gn").focus();return}
+      $("rs-go").disabled=true;$("rs-err").textContent="Creating…";
+      req("POST","/api/admin/group_save",{name:nm,player_ids:ids}).then(function(j){
+        groupSel=j.group_id;psel={};return load().catch(function(){}).then(function(){
+          $("rs-body").innerHTML='<h2>✅ Group created</h2><p><b>'+esc(nm)+'</b> · Group ID <b>'+j.group_id+'</b><br>'+ids.length+' players: '+ids.join(", ")+'</p><div class="rrow"><button id="rs-ok" class="go">OK</button><button id="rs-view">View group scores</button></div>';
+          $("rs-ok").onclick=function(){$("rs").classList.add("hide")};
+          $("rs-view").onclick=function(){$("rs").classList.add("hide");switchTab("group")};
+        });
+      }).catch(function(e){$("rs-go").disabled=false;resetFail(e,$("rs-err"))});
+    }
+    $("rs-go").onclick=go;$("gn").addEventListener("keydown",function(e){if(e.key==="Enter")go()});
+  }
+  function openGroupDelete(g){
+    $("rs-body").className="";
+    $("rs-body").innerHTML='<h2>🗑 Delete group</h2><p>Delete <b>'+esc(g.name)+'</b> ('+g.members.length+' players)? Only the grouping is removed. Players and their scores are kept, and the players can be put into new groups.</p><div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="danger">Delete group</button></div>';
+    $("rs").classList.remove("hide");
+    $("rs-cancel").onclick=function(){$("rs").classList.add("hide")};
+    $("rs-go").onclick=function(){
+      $("rs-go").disabled=true;
+      req("POST","/api/admin/group_delete",{group_id:g.group_id}).then(function(){return load().catch(function(){})})
+        .then(function(){$("rs").classList.add("hide");toast("Group deleted")}).catch(function(e){$("rs-go").disabled=false;resetFail(e,$("rs-err"))});
+    };
+  }
+
+  /* ---------------------------------------------------------------- winner + celebration */
+  function decideWinner(g){
+    var st=grpStats(g);
+    if(!st.started){toast("No one in this group has started a game yet.",true);return}
+    var best=Math.max.apply(null,st.rows.map(function(r){return r.shown}));
+    if(!(best>0)){toast("Nobody in this group has completed a game yet, so there are no totals to compare. Try again once a game finishes.",true);return}
+    var note=st.ready?"":"Based on totals right now · "+st.done+" of "+st.total+" games completed";
+    celebrate(g,st.rows.filter(function(r){return r.shown===best}),best,note);
+  }
+  function celebrate(g,winners,score,note){
+    if(celeStop)celeStop();
+    var el=$("cele"),box=$("cbox"),cv=$("cc"),ctx=cv.getContext("2d"),bal=$("bal");
+    var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var timers=[],raf=0,parts=[],alive=true,COL=["#ffd76a","#ff8bb5","#66e4e8","#9c8cff","#4ade80","#fb923c","#ffffff"];
+    el.classList.remove("hide");
+    function size(){cv.width=innerWidth;cv.height=innerHeight}
+    size();addEventListener("resize",size);
+    function close(){
+      alive=false;timers.forEach(function(t){clearTimeout(t);clearInterval(t)});cancelAnimationFrame(raf);
+      removeEventListener("resize",size);document.removeEventListener("keydown",onKey);
+      el.classList.add("hide");box.innerHTML="";bal.innerHTML="";ctx.clearRect(0,0,cv.width,cv.height);celeStop=null;
+    }
+    function onKey(e){if(e.key==="Escape")close()}
+    document.addEventListener("keydown",onKey);celeStop=close;
+    function drum(n){box.innerHTML='<div class="drum">🥁 And the winner of <b>'+esc(g.name)+'</b> is…</div><div class="cnt">'+n+'</div>'}
+    function burst(x,y,dir,radial){
+      for(var i=0;i<(radial?70:90);i++){
+        var a=radial?Math.random()*Math.PI*2:-Math.PI/2+dir*Math.random()*.85+(Math.random()-.5)*.35,v=radial?3+Math.random()*8:9+Math.random()*11;
+        parts.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,w:6+Math.random()*7,h:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:COL[Math.floor(Math.random()*COL.length)],l:0,m:100+Math.random()*80});
+      }
+    }
+    function frame(){
+      if(!alive)return;
+      ctx.clearRect(0,0,cv.width,cv.height);
+      parts=parts.filter(function(p){return p.l<p.m&&p.y<cv.height+40});
+      parts.forEach(function(p){
+        p.vy+=.24;p.vx*=.992;p.vy*=.992;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.l++;
+        ctx.save();ctx.globalAlpha=Math.min(1,(p.m-p.l)/30);ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();
+      });
+      raf=requestAnimationFrame(frame);
+    }
+    function balloons(){
+      var C=["#ff6b9a","#ffd76a","#66e4e8","#9c8cff","#4ade80","#fb923c","#f87171"],h="";
+      for(var i=0;i<18;i++){
+        var s=48+Math.random()*34;
+        h+='<i class="bln" style="left:'+(2+Math.random()*94)+'%;--s:'+s+'px;--c:'+C[i%C.length]+';--d:'+(7+Math.random()*6)+'s;--dl:'+(Math.random()*5)+'s;--x:'+(Math.random()*90-45)+'px"></i>';
+      }
+      bal.innerHTML=h;
+    }
+    function reveal(){
+      var tie=winners.length>1,w0=winners[0];
+      box.innerHTML='<div class="trophy">🏆</div><div class="sub">'+(tie?'It’s a tie! Joint winners of ':'Winner of ')+'<b>'+esc(g.name)+'</b></div>'+
+        winners.map(function(w){return'<div class="wcard"><div class="big">'+esc(pname(w.p))+'</div><div class="sub">Player ID '+w.p.player_id+' · '+esc(w.p.department)+'</div></div>'}).join("")+
+        '<div class="sc"><span id="cnum">0.0</span> pts</div>'+(note?'<div class="sub">'+esc(note)+'</div>':'')+
+        (tie?'':'<div class="chips">'+data.games.map(function(x){var s=w0.by[x];return'<span>'+esc(x)+': <b>'+(s&&state(s)==="done"&&s.score!==null?s.score:"–")+'</b></span>'}).join("")+'</div>')+
+        '<div class="rrow"><button id="c-again">🎉 Celebrate again</button><button id="c-close" class="go">Close</button></div>';
+      $("c-close").onclick=close;
+      $("c-again").onclick=function(){celebrate(g,winners,score,note)};
+      var n=0,iv=setInterval(function(){n++;var v=score*Math.min(1,n/40);$("cnum").textContent=pct1(v);if(n>=40)clearInterval(iv)},30);timers.push(iv);
+      if(reduce)return;
+      balloons();frame();
+      [0,500,1000,1600,2400,3300,4400,5800].forEach(function(t,i){timers.push(setTimeout(function(){
+        burst(0,innerHeight,1);burst(innerWidth,innerHeight,-1);
+        if(i%2)burst(innerWidth*(.2+Math.random()*.6),innerHeight*(.15+Math.random()*.3),0,true);
+      },t))});
+    }
+    if(reduce)reveal();
+    else{drum(3);timers.push(setTimeout(function(){drum(2)},800),setTimeout(function(){drum(1)},1600),setTimeout(reveal,2400))}
   }
 
   /* ---------------------------------------------------------------- reset */
@@ -279,7 +531,7 @@ td.dim{color:var(--muted)}
     if(e.status===401||e.status===403){lock(e.message);return}
     box.textContent=e.message;   /* the server's own reason: "is playing right now", "cannot reach the server", … */
   }
-  function openReset(pid){
+  function openReset(pid){$("rs-body").className="";
     var rec={};data.scores.forEach(function(s){if(String(s.player_id)===String(pid))rec[s.game]=s});
     var rows=data.games.map(function(g){
       var s=rec[g],t=s&&state(s),off=!s||t==="play";
@@ -306,7 +558,7 @@ td.dim{color:var(--muted)}
       }).catch(function(e){$("rs-go").disabled=false;resetFail(e,$("rs-err"))});
     };
   }
-  function openResetAll(){
+  function openResetAll(){$("rs-body").className="";
     var play=data.scores.filter(function(s){return state(s)==="play"}).length, n=data.scores.length-play;
     $("rs-body").innerHTML='<h2>🔄 Reset ALL scores</h2><p><b>This permanently deletes '+n+' saved score(s)</b> (player IDs are kept and everyone can play every game again). '+(play?play+' game(s) being played right now are kept. ':'')+'Download the Excel file first if you still need the data.</p>'+
       '<div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="danger">Delete all scores</button></div>';
@@ -324,26 +576,67 @@ td.dim{color:var(--muted)}
   }
 
   /* ---------------------------------------------------------------- downloads */
-  function loadScript(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=function(){s.remove();rej(new Error("load"))};document.head.appendChild(s)})}
-  var xl=null;
-  function loadXlsx(){
-    if(window.XLSX)return Promise.resolve(window.XLSX);
-    if(!xl){
-      /* local copy first (works offline / on a hotspot), CDN only as a fallback */
-      xl=loadScript("xlsx.full.min.js").catch(function(){return loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js")})
-        .then(function(){if(!window.XLSX)throw new Error("x");return window.XLSX});
-      xl.catch(function(){xl=null});
-    }
-    return xl;
+  /* ---- tiny built-in .xlsx writer: no external library, no internet needed ---- */
+  var CRCT=null;
+  function crc32(u8){
+    if(!CRCT){CRCT=new Uint32Array(256);for(var n=0;n<256;n++){var k=n;for(var j=0;j<8;j++)k=k&1?0xEDB88320^(k>>>1):k>>>1;CRCT[n]=k>>>0}}
+    var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;
+  }
+  function zipStore(files){
+    var enc=new TextEncoder(),parts=[],central=[],off=0;
+    files.forEach(function(f){
+      var nm=enc.encode(f.name),data=enc.encode(f.text),crc=crc32(data),len=data.length;
+      var h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);
+      h.setUint32(14,crc,true);h.setUint32(18,len,true);h.setUint32(22,len,true);h.setUint16(26,nm.length,true);
+      parts.push(new Uint8Array(h.buffer),nm,data);
+      var c=new DataView(new ArrayBuffer(46));
+      c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);
+      c.setUint32(16,crc,true);c.setUint32(20,len,true);c.setUint32(24,len,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+      central.push(new Uint8Array(c.buffer),nm);
+      off+=30+nm.length+len;
+    });
+    var cd=central.reduce(function(a,p){return a+p.length},0),e=new DataView(new ArrayBuffer(22));
+    e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cd,true);e.setUint32(16,off,true);
+    return new Blob(parts.concat(central,[new Uint8Array(e.buffer)]),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+  function colName(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+  function xe(v){return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+  function sheetXml(aoa,widths){
+    var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+
+      widths.map(function(w,i){return'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+'</cols><sheetData>';
+    aoa.forEach(function(row,r){
+      x+='<row r="'+(r+1)+'">';
+      row.forEach(function(v,c){
+        if(v===""||v==null)return;
+        var ref=colName(c)+(r+1),st=r===0?' s="1"':"";
+        x+=typeof v==="number"&&isFinite(v)?'<c r="'+ref+'"'+st+'><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+st+'><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+      });
+      x+='</row>';
+    });
+    return x+'</sheetData></worksheet>';
+  }
+  function xlsxBlob(S){
+    var NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',R="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    var files=[
+      {name:"[Content_Types].xml",text:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+        S.map(function(_,i){return'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join("")+'</Types>'},
+      {name:"_rels/.rels",text:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+      {name:"xl/workbook.xml",text:H+'<workbook '+NS+' xmlns:r="'+R+'"><sheets>'+S.map(function(s,i){return'<sheet name="'+xe(s[0])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join("")+'</sheets></workbook>'},
+      {name:"xl/_rels/workbook.xml.rels",text:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+S.map(function(_,i){return'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join("")+'<Relationship Id="rId'+(S.length+1)+'" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'},
+      {name:"xl/styles.xml",text:H+'<styleSheet '+NS+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}
+    ];
+    S.forEach(function(s,i){files.push({name:"xl/worksheets/sheet"+(i+1)+".xml",text:sheetXml(s[1],s[2])})});
+    return zipStore(files);
   }
   var STATUS={done:"Completed",play:"Playing",left:"Left early"};
   function scoreSheets(){
-    var games=data.games,head=["Player ID","Department"];
+    var games=data.games,head=["Player ID","Department","Group"];
     games.forEach(function(g){head.push(g+" – score",g+" – status",g+" – time (s)");if(data.tiebreak[g])head.push(g+" – "+data.tiebreak[g].toLowerCase()+" (s)")});
-    head.push("Games completed","Total points (% of each game's top, max "+games.length*100+")","Rank");
+    head.push("Games completed","Total points (% of each game's full marks, max "+games.length*100+")","Rank");
     var summary=[head];
     M.rows.slice().sort(function(a,b){return a.p.player_id-b.p.player_id}).forEach(function(r){
-      var row=[String(r.p.player_id),r.p.department];
+      var row=[String(r.p.player_id),r.p.department,M.groupOf[r.p.player_id]?M.groupOf[r.p.player_id].name:""];
       games.forEach(function(g){
         var s=r.by[g];
         row.push(s&&s.score!==null?s.score:"",s?STATUS[state(s)]:"",s&&s.time_played_sec!=null?s.time_played_sec:"");
@@ -352,19 +645,19 @@ td.dim{color:var(--muted)}
       row.push(r.n,Math.round(r.total*10)/10,r.rank||"");
       summary.push(row);
     });
-    var all=[["Player ID","Department","Game","Score","Status","Time played (s)","Tie-break: last find (s)","% of game's top","Rank in game","Started","Finished"]];
+    var all=[["Player ID","Department","Game","Score","Status","Time played (s)","Tie-break: last find (s)","% of game's full marks","Rank in game","Started","Finished"]];
     data.scores.slice().sort(function(a,b){return a.player_id-b.player_id||a.game.localeCompare(b.game)}).forEach(function(s){
       var p=M.by[s.player_id],done=state(s)==="done";
       all.push([String(s.player_id),p?p.p.department:"",s.game,s.score===null?"":s.score,STATUS[state(s)],s.time_played_sec==null?"":s.time_played_sec,
         data.tiebreak[s.game]&&s.tiebreak_ms!=null?Math.round(s.tiebreak_ms/100)/10:"",
-        done&&s.score!==null&&M.top[s.game]>0?Math.round(s.score/M.top[s.game]*1000)/10:"",done?s._rank:"",s.started_at,s.finished_at||""]);
+        done&&s.score!==null&&M.den[s.game]>0?Math.round(Math.min(100,s.score/M.den[s.game]*100)*10)/10:"",done?s._rank:"",s.started_at,s.finished_at||""]);
     });
-    return[["Summary",summary,[12,20].concat(games.map(function(){return 16})).concat([14,22,8])],["All results",all,[10,20,16,8,12,12,18,14,12,20,20]]];
+    return[["Summary",summary,[12,20,16].concat(games.map(function(){return 16})).concat([14,22,8])],["All results",all,[10,20,16,8,12,12,18,14,12,20,20]]];
   }
   function playerSheets(){
-    var a=[["Player ID","Work Email","Department","Registered On"]];
-    data.players.forEach(function(p){a.push([String(p.player_id),p.email,p.department,p.registered_at])});
-    return[["Players",a,[12,34,22,22]]];
+    var a=[["Player ID","Work Email","Department","Registered On","Group"]];
+    data.players.forEach(function(p){a.push([String(p.player_id),p.email,p.department,p.registered_at,M.groupOf[p.player_id]?M.groupOf[p.player_id].name:""])});
+    return[["Players",a,[12,34,22,22,16]]];
   }
   function csvText(aoa){
     return"\ufeff"+aoa.map(function(r){return r.map(function(v){
@@ -376,33 +669,39 @@ td.dim{color:var(--muted)}
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
   }
   function download(sheets,file){
-    if(!data){setWarn("⚠ No data loaded yet.");return}
-    M=model();var S=sheets();
-    loadXlsx().then(function(X){
-      var wb=X.utils.book_new();
-      S.forEach(function(s){var ws=X.utils.aoa_to_sheet(s[1]);ws["!cols"]=s[2].map(function(w){return{wch:w}});X.utils.book_append_sheet(wb,ws,s[0])});
-      X.writeFile(wb,file+".xlsx");
-    }).catch(function(){
-      S.forEach(function(s,i){setTimeout(function(){saveBlob(file+(S.length>1?" - "+s[0]:"")+".csv",csvText(s[1]))},i*400)});
-      setWarn("ℹ Excel library not available, so CSV file(s) were downloaded instead (they open in Excel).");
-    });
+    if(!data){toast("No data loaded yet.",true);return}
+    M=model();
+    var blob=xlsxBlob(sheets()),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=file+".xlsx";document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+    toast("Downloaded "+file+".xlsx");
   }
 
   /* ---------------------------------------------------------------- wiring */
+  function on(id,fn){$(id).addEventListener("click",function(ev){try{fn(ev)}catch(e){console.error(e);toast("Something went wrong: "+(e&&e.message||e),true)}})}
+  var TABS=["board","game","group","players","scores"];
   document.querySelectorAll(".tab").forEach(function(b){
-    b.onclick=function(){
+    b.addEventListener("click",function(){
       tab=b.dataset.t;
       document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===b)});
-      ["board","game","players","scores"].forEach(function(t){$("v-"+t).hidden=t!==tab});
-    };
+      TABS.forEach(function(t){$("v-"+t).hidden=t!==tab});
+    });
   });
+  $("sortmode").onchange=function(){sortMode=$("sortmode").value;if(data)render()};
+  $("pl-body").addEventListener("change",function(e){
+    var c=e.target;if(!c||c.disabled)return;
+    if(c.id==="pl-all"){document.querySelectorAll("#pl-body .pck:not(:disabled)").forEach(function(x){x.checked=c.checked;if(c.checked)psel[x.dataset.pid]=1;else delete psel[x.dataset.pid]})}
+    else if(c.classList.contains("pck")){if(c.checked)psel[c.dataset.pid]=1;else delete psel[c.dataset.pid]}
+    updPsel();
+  });
+  on("pl-group",openCreateGroup);
   $("q").oninput=function(){filter=$("q").value;if(data)playersView()};
-  $("refresh").onclick=function(){load().catch(function(){})};
-  $("dl-scores").onclick=function(){download(scoreSheets,"Data_Playground_Scores")};
-  $("dl-players").onclick=function(){download(playerSheets,"Data_Playground_Players")};
-  $("reset-all").onclick=function(){if(data)openResetAll()};
-  $("logout").onclick=function(){lock("")};
-  $("enter").onclick=login;
+  on("refresh",function(){load().then(function(){toast("Refreshed")}).catch(function(e){toast(e.message,true)})});
+  on("dl-scores",function(){download(scoreSheets,"Data_Playground_Scores")});
+  on("dl-players",function(){download(playerSheets,"Data_Playground_Players")});
+  on("reset-all",function(){if(!data){toast("Data not loaded yet. Try Refresh.",true);return}openResetAll()});
+  on("logout",function(){lock("")});
+  on("enter",login);
   $("pw").addEventListener("keydown",function(e){if(e.key==="Enter")login()});
   if(token){
     load().then(function(){$("gate").classList.add("hide");start()}).catch(function(e){if(e.status===0)lock(e.message)});

@@ -13,6 +13,9 @@ Tables
     scores(score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed, updated_at)
         UNIQUE(player_id, game)  ->  one play per player per game
 
+    groups(group_id, name, created_at)            admin-made groups of players who compete against each other
+    group_members(player_id PK, group_id)         a player can belong to ONE group only
+
 Score life-cycle (columns completed / finished_at):
     playing      completed=0, finished_at NULL   - game open, score updated every few seconds
     left early   completed=0, finished_at set    - window closed / connection lost / server restarted:
@@ -28,7 +31,7 @@ from urllib.parse import urlparse
 # The dashboard is only reachable from the organiser's own computer (localhost) unless you set
 # ADMIN_FROM_NETWORK = True (or DP_ADMIN_FROM_NETWORK=1). The connection is plain HTTP, so on a shared
 # Wi-Fi/hotspot anyone could sniff a password typed from another device: keep this False if you can.
-ADMIN_FROM_NETWORK = os.environ.get("DP_ADMIN_FROM_NETWORK", "") == "1"
+ADMIN_FROM_NETWORK = os.environ.get("DP_ADMIN_FROM_NETWORK", "1") != "0"   # True = dashboard opens from localhost AND the Wi-Fi/LAN address. Set DP_ADMIN_FROM_NETWORK=0 to limit it to this computer.
 ADMIN_SESSION_HOURS = 8
 
 # Per-game limits.
@@ -36,17 +39,21 @@ ADMIN_SESSION_HOURS = 8
 #   min_sec fixed-length games cannot honestly finish sooner than this after the attempt was reserved
 #   tiebreak label of the tie-break value (smaller is better), if the game promises one
 #
-#   Category Sort : ~52 terms spawn in 2 min (3 s apart, easing to 1.8 s); each is worth 10 + streak
-#                   bonus (max 10)  ->  55 terms * 10 + (0+1+..+10) + 44 * 10 = 1045
+#   par     the score that counts as 100% of that game in the Total (if somebody beats it, the best score
+#           becomes 100% instead). Raise/lower it to make totals harder/easier to max out.
+#
+#   Every game lasts 1 minute.
+#   Category Sort : a term spawns at least 3 s apart -> at most 21 terms in 60 s; each is worth 10 + streak
+#                   bonus (max 10)  ->  21 * 10 + (0+1+..+10) + 10 * 10 = 365
 #   Data Word Hunt: 0-9 words
 #   Emoji Decoder : max 20 per answer (10 + 5 speed + 5 streak); the game waits 350 ms after a correct
-#                   answer, so at most 343 answers in 2 min  ->  343 * 20 = 6860
-#   Guess the Tech: 100 + 120 seconds left - 3 per question  ->  max 220
+#                   answer, so at most 171 answers in 60 s  ->  171 * 20 = 3420
+#   Guess the Tech: 100 + 60 seconds left - 3 per question  ->  max 157
 GAMES = {
-    "Category Sort":  {"max": 1045, "min_sec": 110},
-    "Data Word Hunt": {"max": 9,    "min_sec": 0, "tiebreak": "Last find"},
-    "Emoji Decoder":  {"max": 6860, "min_sec": 110},
-    "Guess the Tech": {"max": 220,  "min_sec": 0},
+    "Category Sort":  {"max": 365,  "min_sec": 55, "par": 200},
+    "Data Word Hunt": {"max": 9,    "min_sec": 0,  "par": 9, "tiebreak": "Last find"},
+    "Emoji Decoder":  {"max": 3420, "min_sec": 55, "par": 300},
+    "Guess the Tech": {"max": 157,  "min_sec": 0,  "par": 140},
 }
 FIRST_ID, LAST_3_DIGIT, LAST_ID = 101, 999, 9999   # random IDs 101-999, then 1000-9999
 HOME_PAGE = "Data_Playground_Landing_Page.html"
@@ -85,6 +92,15 @@ CREATE TABLE IF NOT EXISTS scores (
     completed       INTEGER NOT NULL DEFAULT 0,
     updated_at      TEXT,
     UNIQUE (player_id, game)
+);
+CREATE TABLE IF NOT EXISTS groups (
+    group_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS group_members (
+    player_id INTEGER PRIMARY KEY REFERENCES player_info(player_id),
+    group_id  INTEGER NOT NULL REFERENCES groups(group_id) ON DELETE CASCADE
 );
 """
 
@@ -305,10 +321,85 @@ def api_admin_data(h=None):
         return {
             "games": list(GAMES),
             "maxima": {g: v["max"] for g, v in GAMES.items()},
+            "par": {g: v["par"] for g, v in GAMES.items()},
             "tiebreak": {g: v["tiebreak"] for g, v in GAMES.items() if "tiebreak" in v},
-            "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY player_id"),
+            "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY registered_at DESC, player_id DESC"),
+            "groups": groups_list(con),
             "scores": rows(con, "SELECT score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed FROM scores ORDER BY score_id DESC"),
         }
+    finally:
+        con.close()
+
+def groups_list(con):
+    gs = rows(con, "SELECT group_id, name, created_at FROM groups ORDER BY group_id")
+    mem = {}
+    for r in con.execute("SELECT group_id, player_id FROM group_members ORDER BY player_id"):
+        mem.setdefault(r[0], []).append(r[1])
+    for g in gs:
+        g["members"] = mem.get(g["group_id"], [])
+    return gs
+
+def api_admin_group_save(b):
+    """Create a group (no group_id) or replace the name/members of an existing one."""
+    raw = b.get("player_ids")
+    if not isinstance(raw, list):
+        raise Err(400, "bad_members", "Pick the players for this group.")
+    ids = []
+    for v in raw:
+        try: v = int(v)
+        except (TypeError, ValueError): raise Err(400, "bad_members", "Invalid Player ID in the list.")
+        if v not in ids: ids.append(v)
+    if len(ids) < 2:
+        raise Err(400, "too_few", "A group needs at least 2 players.")
+    if len(ids) > 100:
+        raise Err(400, "too_many", "A group can have at most 100 players.")
+    name = str(b.get("name", "")).strip()[:40]
+    gid = b.get("group_id")
+    con = db()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if gid is not None:
+            try: gid = int(gid)
+            except (TypeError, ValueError): raise Err(400, "bad_group", "Unknown group.")
+            if not con.execute("SELECT 1 FROM groups WHERE group_id = ?", (gid,)).fetchone():
+                raise Err(404, "no_group", "That group no longer exists.")
+        q = ",".join("?" * len(ids))
+        found = {r[0] for r in con.execute("SELECT player_id FROM player_info WHERE player_id IN (%s)" % q, ids)}
+        missing = [i for i in ids if i not in found]
+        if missing:
+            raise Err(404, "no_player", "Player ID %s not found." % missing[0])
+        taken = con.execute("SELECT m.player_id, g.name FROM group_members m JOIN groups g USING(group_id) "
+                            "WHERE m.player_id IN (%s) AND m.group_id IS NOT ?" % q, ids + [gid]).fetchone()
+        if taken:
+            raise Err(409, "in_group", "Player %d is already in \"%s\". A player can only be in one group." % (taken[0], taken[1]))
+        if gid is None:
+            used = {r[0] for r in con.execute("SELECT group_id FROM groups")}
+            pool = [i for i in range(1000, 10000) if i not in used]
+            if not pool:
+                raise Err(507, "full", "All 4-digit group IDs are used up.")
+            gid = random.choice(pool)                      # random 4-digit Group ID
+            con.execute("INSERT INTO groups(group_id, name) VALUES (?,?)", (gid, name or "Group %d" % gid))
+        elif name:
+            con.execute("UPDATE groups SET name = ? WHERE group_id = ?", (name, gid))
+        con.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+        con.executemany("INSERT INTO group_members(player_id, group_id) VALUES (?,?)", [(i, gid) for i in ids])
+        con.commit()
+        return {"group_id": gid}
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+def api_admin_group_delete(b):
+    try: gid = int(b.get("group_id"))
+    except (TypeError, ValueError): raise Err(400, "bad_group", "Unknown group.")
+    con = db()
+    try:
+        con.execute("DELETE FROM group_members WHERE group_id = ?", (gid,))
+        n = con.execute("DELETE FROM groups WHERE group_id = ?", (gid,)).rowcount
+        con.commit()
+        return {"deleted": n}
     finally:
         con.close()
 
@@ -341,7 +432,8 @@ def api_admin_delete_score(b):
 
 POST_ROUTES = {"/api/register": api_register,
                "/api/start": api_start, "/api/finish": api_finish, "/api/progress": api_progress}
-ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score}
+ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score,
+              "/api/admin/group_save": api_admin_group_save, "/api/admin/group_delete": api_admin_group_delete}
 
 # ------------------------------------- HTTP ----------------------------------------
 class Handler(BaseHTTPRequestHandler):
@@ -449,10 +541,17 @@ if __name__ == "__main__":
     print("  Games / landing page : http://localhost:%d/" % port)
     print("  Admin dashboard      : http://localhost:%d/dashboard.html" % port)
     ip = lan_ip()
-    if ip: print("  Other devices (same Wi-Fi) : http://%s:%d/" % (ip, port))
+    if ip:
+        print("  Other devices (same Wi-Fi) : http://%s:%d/" % (ip, port))
+        if ADMIN_FROM_NETWORK: print("  Dashboard on Wi-Fi         : http://%s:%d/dashboard.html" % (ip, port))
     print("  Database file        : %s" % DB_PATH)
+    print("  Serving files from   : %s" % ROOT)
+    _d = os.path.join(ROOT, "dashboard.html")
+    if os.path.isfile(_d):
+        print("  dashboard.html       : %s%s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(_d))),
+              "  (v2, groups)" if "v2 · groups" in open(_d, encoding="utf-8", errors="ignore").read() else "  (OLD version, replace it!)"))
     print("  %s" % pw_note)
-    if not ADMIN_FROM_NETWORK: print("  Dashboard is limited to this computer (localhost).")
+    print("  Dashboard access     : %s" % ("any address (localhost and Wi-Fi/LAN), password required" if ADMIN_FROM_NETWORK else "this computer only (localhost)"))
     if closed: print("  Closed %d unfinished game(s) from the last run (kept latest score, or 0)" % closed)
     print("  Press Ctrl+C to stop.\n")
     try:

@@ -53,7 +53,7 @@ tr.me td{font-weight:800;color:var(--acc)}
     <div class="stats">
       <div class="pill"><small>Score</small><span id="sc">0</span></div>
       <div class="pill"><small>Streak</small><span id="st">0</span></div>
-      <div class="pill" id="tm"><small>Time</small><span>2:00</span></div>
+      <div class="pill" id="tm"><small>Time</small><span>1:00</span></div>
     </div>
   </div>
   <div id="field"><div id="fb"></div></div>
@@ -68,13 +68,13 @@ GameCommon.init({
  "video": "videos/category-sort.mp4",
  "scoreLabel": "Score",
  "rules": [
-  "Tech terms <b>fall slowly from the top</b> at a steady pace for <b>2 minutes</b>.",
+  "Tech terms <b>fall slowly from the top</b> at a steady pace for <b>1 minute</b>.",
   "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL, Microsoft 365, Copilot &amp; Agentic AI, Data Science or Cyber Security</b> before it hits the red line. Tap a bucket or press keys 1–7.",
   "<b>+10</b> per correct sort, plus a streak bonus of up to +10.",
   "<b>−5</b> for a wrong sort or a missed term."
  ]
 });
-const DUR=120000;
+const DUR=60000;
 /* Bucket decisions (kept identical in every game): ANALYSIS = PDP *and* Data Science (either bucket is correct),
    PYTHON + DATA LAKE = Data Science, DEFECT = My Proficy, LIST = Microsoft 365 (SharePoint) */
 const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
@@ -98,7 +98,7 @@ addEventListener("keydown",e=>{const i="1234567".indexOf(e.key);if(i>-1&&state==
 
 function hud(){
   $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
-  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):120;
+  const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):60;
   $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   $("tm").classList.toggle("low",state==="play"&&s<=15);
 }
@@ -162,7 +162,7 @@ function panel(over){
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();
   }else{
-    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall slowly from the top. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 2 minutes, highest score wins.</p>
+    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall slowly from the top. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 1 minute, highest score wins.</p>
     <p><b>+10</b> per correct sort, plus a streak bonus up to +10 · <b>−5</b> for a wrong sort or a missed term.</p>
     <button id="go">Start ▶</button>${table()}`;
   }
