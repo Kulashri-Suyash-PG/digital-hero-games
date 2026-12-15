@@ -41,14 +41,14 @@ html:fullscreen body::-webkit-scrollbar {
 </article>
 <article class="game-card" data-kind="sort" tabindex="0" role="button" aria-label="Play Category Sort" onclick="openGame('sort')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGame('sort')}">
   <div class="preview sort"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🗂️</span></div><div class="sort-lanes"><span>PROFICY</span><span>PDP</span><span>SQL</span><span>M365</span><span>COPILOT</span><span>DATA SCI</span><span>CYBER</span></div><div class="falling-term">ACTION PLAN</div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
-  <div class="card-copy"><div class="card-title"><h2>Category Sort</h2><span class="arrow">↗</span></div><p>Sort falling terms into My Proficy, PDP, SQL &amp; Data, Microsoft 365, Copilot &amp; Agentic AI, Data Science and Cyber Security.</p><div class="card-foot"><span>Arcade • 2 min</span><span class="launch">Play now <b>→</b></span></div></div>
+  <div class="card-copy"><div class="card-title"><h2>Category Sort</h2><span class="arrow">↗</span></div><p>Sort falling terms into My Proficy, PDP, SQL, Microsoft 365, Copilot &amp; Agentic AI, Data Science and Cyber Security.</p><div class="card-foot"><span>Arcade • 2 min</span><span class="launch">Play now <b>→</b></span></div></div>
 </article>
 <article class="game-card" data-kind="hunt" tabindex="0" role="button" aria-label="Play Data Word Hunt" onclick="openGame('hunt')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGame('hunt')}">
   <div class="preview hunt"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🔎</span></div><div class="hunt-grid"><i>P</i><i>R</i><i>O</i><i>F</i><i>I</i><i>C</i><i>Y</i><i>T</i><i>A</i><i>B</i><i>L</i><i>E</i><i>X</i><i>K</i><i>R</i><i>U</i><i>L</i><i>E</i><i>S</i><i>Z</i><i>Q</i></div><div class="hunt-tag">🔍 FIND THE WORDS</div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
   <div class="card-copy"><div class="card-title"><h2>Data Word Hunt</h2><span class="arrow">↗</span></div><p>Find hidden tech vocabulary in a letter grid.</p><div class="card-foot"><span>Word search • 2 min</span><span class="launch">Play now <b>→</b></span></div></div>
 </article>
 <article class="game-card" data-kind="emoji" tabindex="0" role="button" aria-label="Play Emoji Decoder" onclick="openGame('emoji')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGame('emoji')}">
-  <div class="preview emoji"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🧩</span></div><div class="emoji-puzzle">🪵 📝</div><div class="answer-pills"><i>LOGS</i><i>HISTORY</i><i>ALARMS</i></div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
+  <div class="preview emoji"><div class="preview-top"><span class="live-dot"></span><span>LIVE PREVIEW</span><span class="preview-icon">🧩</span></div><div class="emoji-puzzle">🚨🔔</div><div class="answer-pills"><i>PROFICY</i><i>MY ROUTES</i><i>ALARMS</i></div><div class="play-overlay"><span>▶</span><small>OPEN GAME</small></div></div>
   <div class="card-copy"><div class="card-title"><h2>Emoji Decoder</h2><span class="arrow">↗</span></div><p>Decode emoji clues into the right technology term.</p><div class="card-foot"><span>Quiz • 2 min</span><span class="launch">Play now <b>→</b></span></div></div>
 </article></div></section>
 <footer class="footer"><span>✦ DATA PLAYGROUND · MINI GAMES ARCADE</span><span>Made for curious minds. Play, learn, repeat.</span></footer></div>
@@ -64,7 +64,29 @@ const GAMES=[
 ];
 const modal=document.getElementById('gameModal'),frame=document.getElementById('gameFrame');
 function openGame(kind){const g=GAMES.find(x=>x.kind===kind);if(!g)return;frame.removeAttribute('srcdoc');frame.src=encodeURI(g.file);document.getElementById('modalTitle').textContent=g.title;modal.classList.add('open');document.body.style.overflow='hidden';}
-function togglePageFullscreen(){if(!document.fullscreenElement){(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);}else{(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);}}
+/* ---- Full screen: stays on until the player clicks "Close full screen" ---- */
+let wantFs=false;try{wantFs=sessionStorage.getItem('dp.fs')==='1'}catch(e){}
+function setWantFs(v){wantFs=v;try{sessionStorage.setItem('dp.fs',v?'1':'0')}catch(e){}}
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
+function enterFs(){
+  if(fsEl())return;
+  const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!f)return;
+  try{
+    const p=f.call(el);
+    if(p&&p.then)p.then(()=>{try{navigator.keyboard&&navigator.keyboard.lock&&navigator.keyboard.lock(['Escape']).catch(()=>{})}catch(e){}}).catch(()=>{});
+  }catch(e){}
+}
+function exitFs(){
+  try{navigator.keyboard&&navigator.keyboard.unlock&&navigator.keyboard.unlock()}catch(e){}
+  try{const f=document.exitFullscreen||document.webkitExitFullscreen;if(f){const p=f.call(document);if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+}
+function togglePageFullscreen(){if(!fsEl()){setWantFs(true);enterFs()}else{setWantFs(false);exitFs()}}
+/* If full screen was dropped by anything other than the Close-full-screen button (closing a game, a browser dialog,
+   a refresh...), go back in at once if the browser allows it, otherwise on the player's very next tap/click/key. */
+function regainFs(){if(wantFs&&!fsEl())enterFs()}
+['pointerdown','keydown','touchend'].forEach(t=>document.addEventListener(t,regainFs,true));
+window.addEventListener('message',e=>{if(e.data&&e.data.type==='dp-gesture'&&e.source===frame.contentWindow)regainFs()});
 function gameActive(){try{return !!(frame.contentWindow&&frame.contentWindow.GameCommon&&frame.contentWindow.GameCommon.isActive())}catch(e){return false}}
 const leaveGate=document.getElementById('leaveGate');
 /* Every way of closing a game (✕ Close, tap on the dark border, Esc, the game's own Home button) comes through here. */
@@ -72,7 +94,7 @@ function requestClose(){if(!modal.classList.contains('open'))return;if(gameActiv
 document.getElementById('leaveStay').onclick=()=>leaveGate.classList.remove('open');
 document.getElementById('leaveGo').onclick=()=>{leaveGate.classList.remove('open');closeGame()};
 window.addEventListener('beforeunload',e=>{if(gameActive()){e.preventDefault();e.returnValue=''}});
-function closeGame(){leaveGate.classList.remove('open');modal.classList.remove('open');frame.removeAttribute('src');frame.srcdoc='';document.body.style.overflow='';document.documentElement.style.overflow='';}
+function closeGame(){try{const gc=frame.contentWindow&&frame.contentWindow.GameCommon;if(gc&&gc.release)gc.release()}catch(e){}leaveGate.classList.remove('open');modal.classList.remove('open');frame.removeAttribute('src');frame.srcdoc='';document.body.style.overflow='';document.documentElement.style.overflow='';regainFs();}
 window.addEventListener('message',e=>{if(e.data&&e.data.type==='dp-close-game'&&e.source===frame.contentWindow)requestClose()});
 function toggleFullscreen(){togglePageFullscreen()}
 /* Full screen belongs to the whole page, so closing a game never leaves it. */
@@ -83,7 +105,9 @@ function updateFsUi(){
   document.getElementById('navFsIcon').textContent=fs?'✕':'⛶';
   document.getElementById('navFsText').textContent=fs?'Close full screen':'Full screen';
 }
-document.addEventListener('fullscreenchange',updateFsUi);document.addEventListener('webkitfullscreenchange',updateFsUi);
+function onFsChange(){updateFsUi();if(!fsEl())setTimeout(regainFs,0)}
+document.addEventListener('fullscreenchange',onFsChange);document.addEventListener('webkitfullscreenchange',onFsChange);
+updateFsUi();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){if(leaveGate.classList.contains('open'))leaveGate.classList.remove('open');else requestClose()}});
 /* Password-protected dashboard link. Relative URLs only, so it works from any device that can open this page. */
 const dashGate=document.getElementById('dashGate'),dashPw=document.getElementById('dashPw'),dashErr=document.getElementById('dashErr');

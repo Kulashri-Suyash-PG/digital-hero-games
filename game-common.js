@@ -247,6 +247,26 @@
 
   function isActive() { return !!session; }
 
+  /* Called by the landing page when the player confirms "leave game": saves the latest score once,
+     then forgets the session so closing the frame never raises a "Leave site?" dialog
+     (that dialog is what makes the browser drop out of full screen). */
+  function release() {
+    if (!session) return;
+    sendProgress(true);
+    session = null;
+    stopBeat();
+  }
+
+  /* Taps inside the game frame are invisible to the landing page, so tell it about them:
+     it uses them to put the browser back into full screen if it was dropped. */
+  if (window.parent && window.parent !== window) {
+    ["pointerdown", "keydown", "touchend"].forEach(function (t) {
+      document.addEventListener(t, function () {
+        try { window.parent.postMessage({ type: "dp-gesture" }, "*"); } catch (e) {}
+      }, true);
+    });
+  }
+
   function init(c) { for (var k in c) cfg[k] = c[k]; }
 
   /* ------------------------------------------------------------------ player registration (landing page) */
@@ -296,7 +316,7 @@
   }
 
   var api = {
-    init: init, begin: begin, end: end, progress: progress, isActive: isActive, goHome: goHome, id: "",
+    init: init, begin: begin, end: end, progress: progress, isActive: isActive, release: release, goHome: goHome, id: "",
     players: { generate: generateId }
   };
   window.GameCommon = api;

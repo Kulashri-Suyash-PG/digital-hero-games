@@ -69,23 +69,24 @@ GameCommon.init({
  "scoreLabel": "Score",
  "rules": [
   "Tech terms <b>fall slowly from the top</b> at a steady pace for <b>2 minutes</b>.",
-  "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL &amp; Data, Microsoft 365, Copilot &amp; Agentic AI, Data Science or Cyber Security</b> before it hits the red line. Tap a bucket or press keys 1–7.",
+  "Sort the lowest (highlighted) term into <b>My Proficy, PDP, SQL, Microsoft 365, Copilot &amp; Agentic AI, Data Science or Cyber Security</b> before it hits the red line. Tap a bucket or press keys 1–7.",
   "<b>+10</b> per correct sort, plus a streak bonus of up to +10.",
   "<b>−5</b> for a wrong sort or a missed term."
  ]
 });
 const DUR=120000;
-/* Bucket decisions (kept identical in every game): ANALYSIS = PDP, PYTHON = SQL & Data, OUTLIER = Data Science */
-const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL & Data"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
+/* Bucket decisions (kept identical in every game): ANALYSIS = PDP *and* Data Science (either bucket is correct),
+   PYTHON + DATA LAKE = Data Science, DEFECT = My Proficy, LIST = Microsoft 365 (SharePoint) */
+const CATS=[["PRO","My Proficy"],["PDP","PDP"],["SQL","SQL"],["M365","Microsoft 365"],["COP","Copilot & Agentic AI"],["DSC","Data Science"],["CYB","Cyber Security"]];
 const POOL={
- PRO:["PROFICY","MY ROUTES","ACTIVITIES","ALARMS","HISTORY","LOGS","SETTING"],
- PDP:["ACTION PLAN","RULES","DEFECT","ANALYSIS","LIST","DMS KPI","SHIFT DDS","SAFETY TRIGGER"],
- SQL:["SQL","TABLE","QUERY","MERGE","DATA LAKE","PYTHON","JOIN","DATABASE"],
- M365:["SHAREPOINT","OFFICE 365","POWER BI","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
+ PRO:["PROFICY","MY ROUTES","ACTIVITIES","ALARMS","DEFECT"],
+ PDP:["ACTION PLAN","ANALYSIS","DMS KPI","SHIFT DDS","SAFETY TRIGGER"],
+ SQL:["SQL","TABLE","QUERY","MERGE","JOIN","DATABASE"],
+ M365:["SHAREPOINT","LIST","OFFICE 365","POWER BI","POWER APP","SLICER / FILTER","POWER AUTOMATE","MICROSOFT FORMS"],
  COP:["COPILOT","CHAT BOT","AGENT"],
- DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL","OUTLIER"],
+ DSC:["MACHINE LEARNING","DEEP LEARNING","ALGORITHM","PREDICTIVE MODEL","OUTLIER","ANALYSIS","PYTHON","DATA LAKE"],
  CYB:["PHISHING","MALWARE","RANSOMWARE","HACKING","ENCRYPTION","AUTHENTICATION","FIREWALL","PRIVACY","PASSWORDS","CYBER HYGIENE"]};
-const FLAT=Object.entries(POOL).flatMap(([c,a])=>a.map(t=>({t,c})));
+const FLAT=(()=>{const m=new Map();for(const [c,a] of Object.entries(POOL))for(const t of a){if(!m.has(t))m.set(t,{t,c:[]});m.get(t).c.push(c)}return [...m.values()]})();
 const rnd=n=>Math.floor(Math.random()*n);
 const $=id=>document.getElementById(id);
 let state="idle",items=[],score=0,streak=0,right=0,wrong=0,missed=0,name="",board=[],last=null;
@@ -127,7 +128,7 @@ function loop(ts){
 function answer(cat,btn){
   if(state!=="play"||!items.length)return;
   const it=items.shift();it.el.remove();
-  const ok=it.c===cat;
+  const ok=it.c.includes(cat);
   if(ok){right++;const b=Math.min(streak,10);score+=10+b;streak++;say(b?`+${10+b}  🔥${streak}`:"+10","#22c55e")}
   else{wrong++;streak=0;score=Math.max(0,score-5);say("Wrong −5","#ef4444")}
   btn.classList.add(ok?"ok":"no");setTimeout(()=>btn.classList.remove("ok","no"),250);
@@ -161,7 +162,7 @@ function panel(over){
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();
   }else{
-    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall slowly from the top. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL &amp; Data</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 2 minutes, highest score wins.</p>
+    p.innerHTML=`<h2>Sort the terms!</h2><p>Terms fall slowly from the top. Sort each into <b>My Proficy</b>, <b>PDP</b>, <b>SQL</b>, <b>Microsoft 365</b>, <b>Copilot &amp; Agentic AI</b>, <b>Data Science</b> or <b>Cyber Security</b>. 2 minutes, highest score wins.</p>
     <p><b>+10</b> per correct sort, plus a streak bonus up to +10 · <b>−5</b> for a wrong sort or a missed term.</p>
     <button id="go">Start ▶</button>${table()}`;
   }
