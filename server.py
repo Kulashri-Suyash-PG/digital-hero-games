@@ -48,12 +48,13 @@ ADMIN_SESSION_HOURS = 8
 #   Data Word Hunt: 0-9 words
 #   Emoji Decoder : max 20 per answer (10 + 5 speed + 5 streak); the game waits 350 ms after a correct
 #                   answer, so at most 171 answers in 60 s  ->  171 * 20 = 3420
-#   Guess the Tech: 100 + 60 seconds left - 3 per question  ->  max 157
+#   Treasure Hunt : +10 per correct answer. A wrong answer adds a gate, so with a gate every ~1.5 s at the
+#                   very best, at most about 40 answers in 60 s  ->  max 400
 GAMES = {
+    "Treasure Hunt":  {"max": 400,  "min_sec": 0,  "par": 60, "tiebreak": "Last correct"},
     "Category Sort":  {"max": 365,  "min_sec": 55, "par": 200},
     "Data Word Hunt": {"max": 9,    "min_sec": 0,  "par": 9, "tiebreak": "Last find"},
     "Emoji Decoder":  {"max": 3420, "min_sec": 55, "par": 300},
-    "Guess the Tech": {"max": 157,  "min_sec": 0,  "par": 140},
 }
 FIRST_ID, LAST_3_DIGIT, LAST_ID = 101, 999, 9999   # random IDs 101-999, then 1000-9999
 HOME_PAGE = "Data_Playground_Landing_Page.html"
@@ -325,7 +326,7 @@ def api_admin_data(h=None):
             "tiebreak": {g: v["tiebreak"] for g, v in GAMES.items() if "tiebreak" in v},
             "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY registered_at DESC, player_id DESC"),
             "groups": groups_list(con),
-            "scores": rows(con, "SELECT score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed FROM scores ORDER BY score_id DESC"),
+            "scores": rows(con, "SELECT score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed FROM scores WHERE game IN (%s) ORDER BY score_id DESC" % ",".join("'%s'" % g.replace("'", "''") for g in GAMES)),   # scores of removed games stay in the file but are hidden
         }
     finally:
         con.close()

@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treasure Hunt</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--night:#0a170f;--deep:#12301f;--moss:#1c4a2c;--lime:#9ad35a;--bark:#5b3a1a;--bark2:#8a5a2b;
+--paper:#f4ead0;--paper2:#e6d6ac;--ink:#23301f;--gold:#f2c14e;--good:#2f8f4e;--bad:#c4503f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#eef3df;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:radial-gradient(1200px 620px at 50% -12%,#2f6440 0,#153525 52%,#0a170f 100%) fixed}
+main{width:min(1060px,100%);margin:0 auto;padding:12px 14px 18px;display:flex;flex-direction:column;gap:12px;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:italic 800 clamp(24px,4.4vw,34px)/1 Georgia,"Palatino Linotype",serif;color:#ffe7a3;text-shadow:0 2px 0 #3d2a10,0 4px 12px #0009}
+.sub{margin:3px 0 0;font-size:13px;color:#b9cdb0}
+.stats{display:flex;gap:8px}
+.pill{min-width:76px;text-align:center;padding:6px 12px;border-radius:12px;font-weight:800;font-variant-numeric:tabular-nums;
+ background:linear-gradient(#7a4f27,#5b3a1a);border:1px solid #a67a43;box-shadow:inset 0 1px 0 #ffffff29,0 3px 8px #0006;color:#fff3d1}
+.pill small{display:block;font-size:10px;font-weight:600;color:#e7cf9d;letter-spacing:.04em}
+.pill.low{color:#ffb0a3;border-color:#ff8f7d}
+.stage{display:grid;grid-template-columns:auto minmax(290px,1fr);gap:16px;align-items:start;justify-content:center}
+.mazebox{position:relative;border-radius:18px;padding:8px;background:linear-gradient(145deg,#6b4423,#45290f);box-shadow:0 18px 40px #0008,inset 0 1px 0 #ffffff33}
+#view{position:relative;overflow:hidden;border-radius:12px;height:clamp(330px,66vh,610px);background:#193b24;margin:0 auto}
+#view::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 46px 6px #04100aa6;border-radius:12px}
+#world{position:absolute;left:0;top:0;will-change:transform}
+#cv{position:absolute;left:0;top:0;display:block}
+.spr{position:absolute;left:0;top:0;pointer-events:none}
+.gate svg,.chest svg,.hero svg{width:100%;height:100%;display:block;overflow:visible}
+.gate .dl,.gate .dr{transition:transform .5s cubic-bezier(.3,.7,.3,1);transform-box:fill-box}
+.gate .dl{transform-origin:0 50%}.gate .dr{transform-origin:100% 50%}
+.gate .lock{transition:opacity .25s,transform .4s;transform-box:fill-box;transform-origin:50% 0}
+.gate.open .dl,.gate.open .dr{transform:scaleX(.1)}
+.gate.open .lock{opacity:0;transform:translateY(8px) rotate(40deg)}
+.gate.open{filter:drop-shadow(0 0 7px #b7f56e99)}
+.gate.now{filter:drop-shadow(0 0 8px #ffd96b)}
+.chest .lid{transition:transform .55s cubic-bezier(.3,1.5,.5,1);transform-box:fill-box;transform-origin:0 100%}
+.chest .glow{opacity:0;transition:opacity .4s}
+.chest.open .lid{transform:rotate(-42deg)}
+.chest.open .glow{opacity:1;animation:twinkle 1s ease-in-out infinite alternate}
+.chest.open{filter:drop-shadow(0 0 12px #ffd24a)}
+.chest.pop{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes twinkle{to{opacity:.35}}
+@keyframes pop{from{transform:var(--t) scale(.2)}to{transform:var(--t) scale(1)}}
+.hero .shadow{position:absolute;left:18%;right:18%;bottom:6%;height:12%;border-radius:50%;background:#000;opacity:.32;filter:blur(1.5px)}
+.hero .face{position:absolute;inset:0}
+.hero .leg{transform-box:fill-box;transform-origin:50% 0}
+.hero.walking .bob{animation:bob .34s ease-in-out infinite}
+.hero.walking .leg.l{animation:swing .34s ease-in-out infinite alternate}
+.hero.walking .leg.r{animation:swing .34s ease-in-out infinite alternate-reverse}
+@keyframes bob{50%{transform:translateY(-1.6px)}}
+@keyframes swing{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
+.flt{position:absolute;font-weight:900;font-size:17px;text-shadow:0 2px 3px #000;animation:flt 1s ease-out forwards;white-space:nowrap}
+@keyframes flt{to{transform:translate(-50%,-38px);opacity:0}}
+.fog{position:absolute;left:0;pointer-events:none;background:
+ radial-gradient(circle at 20% 30%,#1b5a2c 0 14%,transparent 15%),radial-gradient(circle at 70% 60%,#17502a 0 16%,transparent 17%),#0e2a18;
+ opacity:1;transition:opacity 1.3s ease .15s}
+.fog.gone{opacity:0}
+#toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-14px);padding:8px 14px;border-radius:999px;font-weight:800;font-size:13px;
+ background:#3b1f12;color:#ffd9a8;border:1px solid #c98a4b;box-shadow:0 6px 16px #0008;opacity:0;pointer-events:none;transition:.3s;z-index:6;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.side{display:flex;flex-direction:column;gap:12px}
+.trek{display:flex;flex-direction:column;gap:7px;font-size:13px;color:#cfe0c4}
+.bar{height:10px;border-radius:99px;background:#0a1c12;border:1px solid #3d6a49;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#78c85a,#f2c14e);transition:width .35s}
+.card{position:relative;border-radius:16px;padding:16px 16px 14px;color:var(--ink);min-height:300px;
+ background:linear-gradient(180deg,var(--paper),var(--paper2));border:3px solid #a8844a;box-shadow:0 14px 30px #0007,inset 0 0 0 1px #fff8}
+.card .idle{margin:0;color:#5a5a3c;line-height:1.5;font-size:15px}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#5b4a28}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;color:#fff;font-size:12px;font-weight:800}
+.q{margin:12px 0 14px;font:700 clamp(17px,2.3vw,20px)/1.35 Georgia,"Palatino Linotype",serif}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;font:inherit;font-weight:700;font-size:15px;line-height:1.3;color:var(--ink);
+ background:#fffaf0;border:2px solid #cdb98a;border-radius:11px;padding:10px 12px;cursor:pointer;transition:border-color .15s,transform .12s}
+.opt:hover:not(:disabled){border-color:#d89a2b;transform:translateX(2px)}
+.opt:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
+.opt b{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--bark2);color:#fff}
+.opt:disabled{cursor:default}
+.opt.ok{background:#c9efcf;border-color:var(--good)}
+.opt.no{background:#f7cfc7;border-color:var(--bad)}
+.fb{min-height:38px;margin-top:11px;font-weight:800;font-size:14px;line-height:1.35}
+.fb.good{color:#1f6d3a}.fb.bad{color:#a4392b}.fb.mid{color:#6b5320}
+.tips{font-size:12.5px;color:#aac19f;line-height:1.5}
+#ov{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;background:#07130cd9}
+#ov.hide{display:none}
+.panel{width:min(560px,100%);margin-top:4vh;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;
+ background:linear-gradient(180deg,var(--paper),var(--paper2));color:var(--ink);border:3px solid #a8844a;box-shadow:0 24px 60px #000a}
+.panel h2{margin:0;font:italic 800 26px/1.1 Georgia,serif}
+.panel p{margin:0;line-height:1.5;font-size:14.5px;color:#4a4a30}
+.panel ul{margin:0;padding-left:20px;line-height:1.55;font-size:14.5px;color:#3d3d28}
+button.go,button.alt{font:inherit;font-weight:800;border-radius:11px;padding:12px 16px;cursor:pointer}
+button.go{border:0;color:#3a2807;background:linear-gradient(#ffdc83,#e8ad45);box-shadow:0 3px 0 #a9741f}
+button.go:active{transform:translateY(2px);box-shadow:0 1px 0 #a9741f}
+button.alt{background:transparent;color:#5a4a2a;border:2px solid #b49a62}
+button:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
+.panel table{width:100%;border-collapse:collapse;font-size:14px}
+.panel td,.panel th{padding:6px 4px;text-align:left;border-bottom:1px solid #cdb98a}
+.panel th{font-size:11px;color:#7b6a45}
+.panel tr.me td{font-weight:800;color:#8a4b0c}
+.panel small.note{font-size:12px;color:#7b6a45}
+@media(max-width:879px){.stage{grid-template-columns:1fr}#view{height:clamp(250px,40vh,420px)}.mazebox{justify-self:center}.card{min-height:0}}
+@media(prefers-reduced-motion:reduce){.hero.walking .bob,.hero.walking .leg,.chest.open .glow,.flt{animation:none}.fog{transition:none}.gate .dl,.gate .dr,.chest .lid{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Treasure Hunt</h1>
+      <p class="sub">Open every gate in the hedge maze and reach the chest before the minute runs out.</p>
+    </div>
+    <div class="stats">
+      <div class="pill"><small>Score</small><span id="sc">0</span></div>
+      <div class="pill"><small>Gates left</small><span id="gl">5</span></div>
+      <div class="pill" id="tm"><small>Time</small><span id="clock">1:00</span></div>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="mazebox">
+      <div id="view"><div id="world"><canvas id="cv"></canvas></div></div>
+      <div id="toast" role="status"></div>
+    </div>
+    <aside class="side">
+      <div class="trek"><span id="trek">Ready to enter the forest.</span><div class="bar"><i id="bar"></i></div></div>
+      <div class="card" id="card"><p class="idle">Your gate question will appear here. Each gate asks about a different topic.</p></div>
+      <div class="tips">Right answer: the gate opens and you score. Wrong answer: no score, the gate still opens, but the maze grows by one more gate.</div>
+    </aside>
+  </div>
+</main>
+<div id="ov"><div class="panel" id="panel"></div></div>
+
+<script src="game-common.js"></script>
+<script>
+(()=>{
+"use strict";
+/* ---------------------------------------------------------------------------------------------
+   TREASURE HUNT  -  settings you may change
+   --------------------------------------------------------------------------------------------- */
+const W=6, B=3;          /* maze is 6 cells wide; every gate sits in its own 6x3-cell block of the maze */
+const START_GATES=5;     /* questions needed to finish the maze at the start */
+const DUR=60000;         /* the whole game lasts 60 seconds */
+const PTS=10;            /* points for a correct answer (wrong answers never score) */
+const SPEED=10;          /* walking speed in tiles per second */
+
+/* Same 7 categories as Category Sort. Colours match that game. */
+const CATS={
+ PRO:{name:"My Proficy",color:"#059669"},
+ PDP:{name:"PDP",color:"#9333ea"},
+ SQL:{name:"SQL",color:"#3b82f6"},
+ M365:{name:"Microsoft 365",color:"#d97706"},
+ COP:{name:"Copilot & Agentic AI",color:"#db2777"},
+ DSC:{name:"Data Science",color:"#0891b2"},
+ CYB:{name:"Cyber Security",color:"#64748b"}
+};
+/* Question bank: a = [correct answer, wrong, wrong, wrong]. The options are shuffled on screen.
+   REVIEW: the My Proficy and PDP questions are written generically. Please check them against how
+   your plant actually uses those terms, and edit/add questions freely. */
+const BANK=[
+ {c:"SQL",q:"Which SQL clause filters the rows that are returned?",a:["WHERE","ORDER BY","GROUP BY","DROP"]},
+ {c:"SQL",q:"What does a JOIN do?",a:["Combines rows from tables using a related column","Deletes duplicate tables","Encrypts a column","Renames the database"]},
+ {c:"SQL",q:"A database table is made of…",a:["Rows and columns","Slides and notes","Layers and masks","Folders and shortcuts"]},
+ {c:"SQL",q:"Which function counts rows?",a:["COUNT()","TOTALROW()","ROWSIZE()","SUMTEXT()"]},
+ {c:"SQL",q:"What is a primary key?",a:["A column that uniquely identifies each row","The database password","The first column alphabetically","A backup copy of the table"]},
+ {c:"SQL",q:"Which statement reads data from a table?",a:["SELECT","INSERT","DELETE","CREATE"]},
+
+ {c:"M365",q:"Which tool builds interactive dashboards and reports from data?",a:["Power BI","Windows Notepad","Paint","Task Manager"]},
+ {c:"M365",q:"What is SharePoint mainly used for?",a:["Sharing documents and team sites","Editing video","Drawing logos","Scanning for viruses"]},
+ {c:"M365",q:"Which tool automates repetitive tasks between your apps?",a:["Power Automate","Windows Calculator","Paint 3D","Disk Cleanup"]},
+ {c:"M365",q:"Which tool lets you build a business app with little or no code?",a:["Power Apps","OneNote","Notepad","Paint"]},
+ {c:"M365",q:"What is Microsoft Forms used for?",a:["Creating surveys, quizzes and polls","Writing code","Editing photos","Managing network cables"]},
+ {c:"M365",q:"In a report, what does a slicer do?",a:["Filters the data shown in the visuals","Cuts the file into pieces","Adds a password","Prints the report faster"]},
+
+ {c:"DSC",q:"What does machine learning let a system do?",a:["Learn patterns from data","Repair hardware by itself","Replace every database","Print faster"]},
+ {c:"DSC",q:"What is an outlier?",a:["A value far from the rest of the data","The average value","A column heading","A duplicate chart"]},
+ {c:"DSC",q:"Which language is widely used for data science?",a:["Python","HTML","CSS","Markdown"]},
+ {c:"DSC",q:"What is a data lake?",a:["A store for raw data in many formats","A printed report","A SQL query","A password vault"]},
+ {c:"DSC",q:"What is an algorithm?",a:["Step-by-step instructions to solve a problem","A type of monitor","A database password","A network cable"]},
+ {c:"DSC",q:"What does a predictive model do?",a:["Uses past data to estimate what is likely to happen","Stores passwords","Draws logos","Deletes old files"]},
+
+ {c:"COP",q:"What is Copilot?",a:["An AI assistant that helps you draft, summarise and analyse","A spreadsheet formula","A network switch","A backup tool"]},
+ {c:"COP",q:"What is a chatbot?",a:["A program that holds a conversation with users","A cooling fan","A file format","A printer driver"]},
+ {c:"COP",q:"What makes an AI agent “agentic”?",a:["It can plan steps and take actions toward a goal","It only prints text","It needs no data","It works only offline"]},
+ {c:"COP",q:"What is a prompt?",a:["The instruction or question you give an AI","The AI’s password","A crashed program","A type of chart"]},
+ {c:"COP",q:"Why check an AI answer before relying on it?",a:["AI can be wrong or make things up","AI is always perfect","AI answers never change","Checking is not allowed"]},
+ {c:"COP",q:"Which is a good prompt habit?",a:["Give clear context and say the output you want","Use as few words as possible","Paste passwords for better results","Never state a goal"]},
+
+ {c:"CYB",q:"What is phishing?",a:["A fake message that tricks you into giving up information","A fishing sport","A Wi-Fi speed-up","A backup tool"]},
+ {c:"CYB",q:"What does a firewall do?",a:["Filters network traffic to block unwanted connections","Cools the server","Stores passwords","Compresses files"]},
+ {c:"CYB",q:"What is ransomware?",a:["Malware that locks your files until money is paid","A spreadsheet add-in","A software update","A VPN"]},
+ {c:"CYB",q:"Which is the strongest password habit?",a:["Long, unique, and never reused","Your name and birth year","The word “password”","The same one for every account"]},
+ {c:"CYB",q:"What does encryption do?",a:["Scrambles data so only authorised people can read it","Deletes old data","Speeds up the network","Removes duplicates"]},
+ {c:"CYB",q:"You get a suspicious email link. What now?",a:["Don’t click it, report it","Click to check it","Forward it to everyone","Reply with your password"]},
+
+ /* REVIEW: My Proficy */
+ {c:"PRO",q:"What is Proficy used for?",a:["Monitoring and managing plant operations","Editing videos","Social networking","Word processing"]},
+ {c:"PRO",q:"What does an alarm tell you?",a:["Something is outside its normal limit and needs attention","A meeting was booked","A file was saved","The Wi-Fi is off"]},
+ {c:"PRO",q:"What does “My Routes” help you do?",a:["Follow your assigned inspection rounds","Book flights","Edit images","Send newsletters"]},
+ {c:"PRO",q:"What is a defect?",a:["A fault found in equipment or product that must be recorded and fixed","A completed task","A new employee","A backup file"]},
+ {c:"PRO",q:"What is an activity?",a:["A task that is assigned, done and tracked","A holiday request","A password","A chart colour"]},
+ {c:"PRO",q:"Why act on an alarm quickly?",a:["Small issues are fixed before they become big ones","To mute the computer","To delete the data","To log out"]},
+
+ /* REVIEW: PDP */
+ {c:"PDP",q:"What is an action plan?",a:["Actions with owners and due dates to fix a problem","A seating chart","A password list","A holiday calendar"]},
+ {c:"PDP",q:"What is a KPI used for?",a:["Measuring performance against a target","Choosing a font","Backing up files","Booking meetings"]},
+ {c:"PDP",q:"What does a safety trigger do?",a:["Prompts immediate safety attention and action","Wins a prize","Renews a licence","Changes a chart type"]},
+ {c:"PDP",q:"Why hold a short team huddle at the start of a shift?",a:["To align on safety, priorities and targets","To pick the lunch menu","To reset passwords","To update software"]},
+ {c:"PDP",q:"Why analyse a problem before acting?",a:["To find the root cause so the fix works","To delay the decision","To avoid the team","To add more charts"]},
+ {c:"PDP",q:"A KPI shows red. What does that mean?",a:["Performance is below target and needs attention","The target was exceeded","The report is printed","The file is locked"]}
+];
+
+/* ---- helpers ---- */
+const GC=window.GameCommon||{init(){},begin(f){f()},progress(){},end(){},goHome(){location.reload()},id:"Explorer"};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const DIRS=[[-1,0],[0,1],[1,0],[0,-1]];       /* N E S W */
+const TC=2*W+1;                                /* tile columns */
+
+/* ---- game state ---- */
+let tile=36,Tr=0,tiles=null,blocks=[],route=[],gates=[];
+let px=0,py=0,face=1,mover=null,camY=0;
+let run=0,playing=false,answering=false,t0=0,raf=0,lastTs=0;
+let score=0,correct=0,wrong=0,crossed=0,cur=0,lastCorrect=null,curQ=null;
+let deck=[],lastCat=null,usedQ=new Set();
+let board=[],lastRes=null,playerName="";
+const view=$("view"),world=$("world"),cv=$("cv");
+let heroEl,chestEl;
+
+/* ---- questions: one per category, categories never repeat until all 7 are used ---- */
+function nextCat(){
+  if(!deck.length){
+    deck=shuffle(Object.keys(CATS));
+    if(deck[deck.length-1]===lastCat){const j=rnd(deck.length-1);[deck[j],deck[deck.length-1]]=[deck[deck.length-1],deck[j]]}
+  }
+  return lastCat=deck.pop();
+}
+function nextQuestion(){
+  const c=nextCat();
+  let pool=BANK.filter(x=>x.c===c&&!usedQ.has(x.q));
+  if(!pool.length){BANK.filter(x=>x.c===c).forEach(x=>usedQ.delete(x.q));pool=BANK.filter(x=>x.c===c)}
+  const it=pool[rnd(pool.length)];usedQ.add(it.q);
+  return {c,q:it.q,opts:shuffle(it.a.map((t,i)=>({t,ok:i===0})))};
+}
+
+/* ---- maze generation: every block is a random perfect maze, blocks are chained top to bottom ---- */
+function carve(entry){
+  const vis=[...Array(B)].map(()=>Array(W).fill(false));
+  const open=[...Array(B)].map(()=>[...Array(W)].map(()=>[0,0,0,0]));
+  const st=[[0,entry]];vis[0][entry]=true;
+  while(st.length){
+    const [r,c]=st[st.length-1],nb=[];
+    for(let d=0;d<4;d++){const nr=r+DIRS[d][0],nc=c+DIRS[d][1];if(nr>=0&&nr<B&&nc>=0&&nc<W&&!vis[nr][nc])nb.push(d)}
+    if(!nb.length){st.pop();continue}
+    const d=nb[rnd(nb.length)],nr=r+DIRS[d][0],nc=c+DIRS[d][1];
+    open[r][c][d]=1;open[nr][nc][(d+2)%4]=1;vis[nr][nc]=true;st.push([nr,nc]);
+  }
+  return open;
+}
+function pathIn(open,from,to){
+  const key=(r,c)=>r*W+c,prev=new Map([[key(...from),null]]),q=[from];
+  while(q.length){
+    const [r,c]=q.shift();if(r===to[0]&&c===to[1])break;
+    for(let d=0;d<4;d++)if(open[r][c][d]){const nr=r+DIRS[d][0],nc=c+DIRS[d][1];if(!prev.has(key(nr,nc))){prev.set(key(nr,nc),[r,c]);q.push([nr,nc])}}
+  }
+  const out=[];let p=to;while(p){out.push(p);p=prev.get(key(...p))}
+  return out.reverse();
+}
+function makeBlock(entry){           /* try a few mazes, keep the most winding one */
+  let best=null;
+  for(let i=0;i<10;i++){
+    const open=carve(entry),exitCol=rnd(W),path=pathIn(open,[0,entry],[B-1,exitCol]);
+    if(!best||path.length>best.path.length)best={open,path,entry,exitCol};
+  }
+  return best;
+}
+function rebuild(){
+  Tr=2*B*blocks.length+1;tiles=new Uint8Array(Tr*TC).fill(1);route=[];
+  const set=(r,c)=>{tiles[r*TC+c]=0};
+  blocks.forEach((b,k)=>{
+    const r0=B*k;b.off=route.length;
+    for(let r=0;r<B;r++)for(let c=0;c<W;c++){
+      set(2*(r0+r)+1,2*c+1);
+      if(b.open[r][c][1])set(2*(r0+r)+1,2*c+2);
+      if(b.open[r][c][2])set(2*(r0+r)+2,2*c+1);
+    }
+    if(k<blocks.length-1)set(2*(r0+B-1)+2,2*b.exitCol+1);
+    b.path.forEach(([r,c])=>route.push([r0+r,c]));
+  });
+}
+const cellC=([r,c])=>[2*c+1.5,2*r+1.5];                       /* centre of a cell, in tile units */
+const mid=(a,b)=>{const p=cellC(a),q=cellC(b);return[(p[0]+q[0])/2,(p[1]+q[1])/2]};
+const waitPt=g=>mid(route[g.idx-1],route[g.idx]);               /* hero stands just before the gate */
+const endPt=()=>mid(route[route.length-2],route[route.length-1]);/* ...and just before the chest */
+
+/* ---- drawing ---- */
+const bushMemo=new Map();
+function bush(r,c){
+  const k=r*1000+c;if(bushMemo.has(k))return bushMemo.get(k);
+  const g=mulberry(r*7919+c*104729+13),o={blobs:[],hl:[],dot:null};
+  for(let i=0;i<6;i++)o.blobs.push({dx:(g()-.5)*.26,dy:(g()-.5)*.26,r:.42+g()*.13,s:g()});
+  for(let i=0;i<3;i++)o.hl.push({dx:(g()-.5)*.5,dy:-.1-g()*.24,r:.11+g()*.08});
+  if(g()<.16)o.dot={dx:(g()-.5)*.5,dy:(g()-.5)*.4,col:g()<.5?"#e0533d":"#f5d44f"};
+  bushMemo.set(k,o);return o;
+}
+function drawWorld(){
+  const dpr=Math.min(2,window.devicePixelRatio||1),Wp=TC*tile,Hp=Tr*tile;
+  cv.width=Wp*dpr;cv.height=Hp*dpr;cv.style.width=Wp+"px";cv.style.height=Hp+"px";
+  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle="#173a22";g.fillRect(0,0,Wp,Hp);
+  const open=(r,c)=>tiles[r*TC+c]===0;
+  /* forest trail */
+  for(let r=0;r<Tr;r++)for(let c=0;c<TC;c++)if(open(r,c)){g.fillStyle="#9c8453";g.fillRect(c*tile-2,r*tile-2,tile+4,tile+4)}
+  for(let r=0;r<Tr;r++)for(let c=0;c<TC;c++)if(open(r,c)){
+    const n=mulberry(r*313+c*71+5),sh=n();
+    g.fillStyle=sh<.33?"#dcc994":sh<.66?"#d9c590":"#decc9a";g.fillRect(c*tile,r*tile,tile,tile);
+    for(let i=0;i<4;i++){g.fillStyle=n()<.5?"#c4ad74":"#efe3bd";g.beginPath();g.ellipse(c*tile+n()*tile,r*tile+n()*tile,1+n()*2,1+n(),0,0,7);g.fill()}
+  }
+  const s0=cellC(route[0]);g.fillStyle="#8f7842";g.font="bold "+Math.round(tile*.27)+"px Georgia,serif";g.textAlign="center";
+  g.fillText("START",s0[0]*tile,s0[1]*tile+tile*.34);
+  /* hedge walls: shadow, body, highlights */
+  const walls=[];for(let r=0;r<Tr;r++)for(let c=0;c<TC;c++)if(!open(r,c))walls.push([r,c]);
+  walls.forEach(([r,c])=>{const b=bush(r,c),x=(c+.5)*tile,y=(r+.5)*tile;g.fillStyle="#0a2314";
+    b.blobs.forEach(o=>{g.beginPath();g.arc(x+o.dx*tile,y+o.dy*tile+tile*.09,(o.r+.03)*tile,0,7);g.fill()})});
+  walls.forEach(([r,c])=>{const b=bush(r,c),x=(c+.5)*tile,y=(r+.5)*tile;
+    b.blobs.forEach(o=>{g.fillStyle=o.s<.33?"#1d5a2d":o.s<.66?"#25703a":"#2c8043";g.beginPath();g.arc(x+o.dx*tile,y+o.dy*tile,o.r*tile,0,7);g.fill()})});
+  walls.forEach(([r,c])=>{const b=bush(r,c),x=(c+.5)*tile,y=(r+.5)*tile;g.fillStyle="#5fb65a";g.globalAlpha=.7;
+    b.hl.forEach(o=>{g.beginPath();g.arc(x+o.dx*tile,y+o.dy*tile,o.r*tile,0,7);g.fill()});g.globalAlpha=1;
+    if(b.dot){g.fillStyle=b.dot.col;g.beginPath();g.arc(x+b.dot.dx*tile,y+b.dot.dy*tile,Math.max(1.6,tile*.045),0,7);g.fill()}});
+}
+
+/* ---- sprites ---- */
+const gateSVG=(n,col)=>`<svg viewBox="0 0 40 46" aria-hidden="true"><ellipse cx="20" cy="43" rx="17" ry="3" fill="#000" opacity=".28"/>
+<rect x="2" y="8" width="5" height="34" rx="1.5" fill="#4a2c10" stroke="#f3dca0" stroke-width=".7"/><rect x="33" y="8" width="5" height="34" rx="1.5" fill="#4a2c10" stroke="#f3dca0" stroke-width=".7"/>
+<path d="M2 12Q20-2 38 12V16Q20 3 2 16Z" fill="#6f4722" stroke="#f3dca0" stroke-width=".7"/>
+<g class="dl"><rect x="7" y="13" width="13" height="29" fill="#c9893a"/><path d="M11 13v29M15.5 13v29" stroke="#7b4d1f" stroke-width="1.2"/></g>
+<g class="dr"><rect x="20" y="13" width="13" height="29" fill="#d99a47"/><path d="M24.5 13v29M29 13v29" stroke="#7b4d1f" stroke-width="1.2"/></g>
+<rect class="lock" x="17" y="25" width="6" height="7" rx="1.5" fill="#f2c14e" stroke="#8a6a1c" stroke-width=".8"/>
+<circle cx="20" cy="6" r="4.4" fill="${col}" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>
+<text x="20" y="8" text-anchor="middle" font-size="5.6" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${n}</text></svg>`;
+const chestSVG=`<svg viewBox="0 0 44 40" aria-hidden="true"><ellipse cx="22" cy="37" rx="18" ry="3" fill="#000" opacity=".3"/>
+<g class="glow"><path d="M22 14 8 2M22 14 22 0M22 14 36 2M22 14 3 10M22 14 41 10" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/></g>
+<rect x="5" y="19" width="34" height="17" rx="2.5" fill="#7a4a1d"/><ellipse cx="22" cy="19.5" rx="15" ry="3" fill="#f2c14e"/><circle cx="16" cy="19" r="2.6" fill="#ffd96b"/><circle cx="25" cy="18.5" r="3" fill="#e8ad25"/>
+<g class="lid"><path d="M5 19V14Q5 7 22 7Q39 7 39 14V19Z" fill="#8f5a25"/><path d="M5 19V14Q5 7 22 7Q39 7 39 14" fill="none" stroke="#f2c14e" stroke-width="2"/></g>
+<rect x="5" y="23" width="34" height="3" fill="#f2c14e"/><rect x="19" y="21" width="6" height="8" rx="1.5" fill="#f2c14e" stroke="#8a6a1c" stroke-width=".8"/></svg>`;
+const heroSVG=`<div class="shadow"></div><div class="face"><svg viewBox="0 0 30 40" aria-hidden="true"><g class="bob">
+<g class="leg l"><rect x="10" y="26" width="4.6" height="11" rx="2" fill="#4a3320"/><rect x="9.4" y="34.5" width="6.2" height="3" rx="1.4" fill="#2b1c10"/></g>
+<g class="leg r"><rect x="15.4" y="26" width="4.6" height="11" rx="2" fill="#4a3320"/><rect x="14.8" y="34.5" width="6.2" height="3" rx="1.4" fill="#2b1c10"/></g>
+<rect x="4.5" y="16.5" width="7" height="11" rx="2.5" fill="#8a5a2b"/><rect x="8" y="15" width="14" height="14" rx="5" fill="#3e8e4f"/><rect x="8" y="23" width="14" height="2.4" fill="#2a6a37"/>
+<circle cx="15" cy="11" r="6.4" fill="#f1c9a0"/><circle cx="17.4" cy="11.4" r="1" fill="#2b1a0e"/><path d="M15.2 14.2Q17 15.4 18.8 14.2" stroke="#9b5a3a" stroke-width=".8" fill="none" stroke-linecap="round"/>
+<ellipse cx="15" cy="6.6" rx="10" ry="2.8" fill="#7a4e24"/><path d="M8.6 6.6Q15-3.4 21.4 6.6Z" fill="#8f5d2c"/><rect x="8.8" y="4.8" width="12.4" height="2" fill="#d9a441"/></g></svg></div>`;
+
+function addSprite(cls,html){const d=document.createElement("div");d.className="spr "+cls;d.innerHTML=html;world.appendChild(d);return d}
+function makeGate(b){
+  const n=gates.length+1,q=nextQuestion();
+  const el=addSprite("gate",gateSVG(n,CATS[q.c].color));
+  return {n,idx:b.off+Math.floor(b.path.length/2),q,el,block:b};
+}
+
+/* ---- layout (also runs on resize / when the maze grows) ---- */
+function layout(){
+  tile=innerWidth>=880?36:Math.max(22,Math.min(38,Math.floor((innerWidth-44)/TC)));
+  view.style.width=TC*tile+"px";
+  world.style.width=TC*tile+"px";world.style.height=Tr*tile+"px";
+  drawWorld();
+  gates.forEach(g=>{
+    const [r,c]=route[g.idx],s=tile*1.3;
+    g.el.style.width=s+"px";g.el.style.height=s*1.15+"px";
+    g.el.style.transform=`translate(${(2*c+1)*tile-(s-tile)/2}px,${(2*r+1)*tile-s*.24}px)`;
+  });
+  const [cr,cc]=route[route.length-1],cs=tile*1.05;
+  chestEl.style.width=cs+"px";chestEl.style.height=cs*40/44+"px";
+  const ct=`translate(${(2*cc+1)*tile-(cs-tile)/2}px,${(2*cr+1)*tile+tile*.08}px)`;chestEl.style.setProperty("--t",ct);chestEl.style.transform=ct;
+  const hw=tile*.98;heroEl.style.width=hw+"px";heroEl.style.height=hw*40/30+"px";
+  placeHero();
+}
+function placeHero(){
+  const hw=tile*.98,hh=hw*40/30;
+  heroEl.style.transform=`translate(${px*tile-hw/2}px,${py*tile-hh*.82}px)`;
+  heroEl.firstElementChild.nextElementSibling.style.transform=face<0?"scaleX(-1)":"";
+}
+
+/* ---- walking: one continuous glide along the trail, no teleporting ---- */
+function walk(points){
+  return new Promise(res=>{mover={pts:points,i:0,res};heroEl.classList.add("walking")});
+}
+function stepMover(dt){
+  let d=SPEED*dt;
+  while(mover&&d>0){
+    const [tx,ty]=mover.pts[mover.i],dx=tx-px,dy=ty-py,dist=Math.hypot(dx,dy);
+    if(Math.abs(dx)>.02)face=dx>0?1:-1;
+    if(dist<=d){px=tx;py=ty;d-=dist;mover.i++;
+      if(mover.i>=mover.pts.length){const r=mover.res;mover=null;heroEl.classList.remove("walking");r()}}
+    else{px+=dx/dist*d;py+=dy/dist*d;d=0}
+  }
+  placeHero();
+}
+function camera(dt,snap){
+  const vh=view.clientHeight,max=Math.max(0,Tr*tile-vh);
+  const target=Math.max(0,Math.min(max,py*tile-vh*.5));
+  camY=snap?target:camY+(target-camY)*(1-Math.exp(-5*dt));
+  world.style.transform=`translate3d(0,${-Math.round(camY*10)/10}px,0)`;
+}
+function frame(ts){
+  raf=requestAnimationFrame(frame);
+  const dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
+  if(mover)stepMover(dt);
+  camera(dt,false);
+  if(playing){hud();if(Date.now()-t0>=DUR)finish("time")}
+}
+
+/* ---- HUD / messages ---- */
+function hud(){
+  const left=Math.max(0,Math.ceil((DUR-(Date.now()-t0))/1000)),s=playing?left:60;
+  $("clock").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  $("tm").classList.toggle("low",playing&&s<=15);
+  $("sc").textContent=score;
+  $("gl").textContent=Math.max(0,gates.length-crossed);
+  $("bar").style.width=(gates.length?crossed/gates.length*100:0)+"%";
+}
+let toastT;
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),2000)}
+function floatText(t,col){
+  const d=document.createElement("div");d.className="flt";d.textContent=t;d.style.color=col;
+  d.style.left=px*tile+"px";d.style.top=py*tile-tile*1.3+"px";world.appendChild(d);setTimeout(()=>d.remove(),1000);
+}
+
+/* ---- question card ---- */
+function showQuestion(k){
+  const g=gates[k],q=g.q,cat=CATS[q.c];
+  cur=k;answering=false;curQ={k,q};
+  g.el.classList.add("now");
+  $("trek").textContent=`Gate ${g.n} of ${gates.length}. ${crossed} crossed.`;
+  $("card").innerHTML=`<div class="qhead"><span>Gate ${g.n}</span><span class="chip" style="background:${cat.color}">${esc(cat.name)}</span></div>
+   <div class="q">${esc(q.q)}</div>
+   <div class="opts">${q.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${i+1}</b><span>${esc(o.t)}</span></button>`).join("")}</div>
+   <div class="fb mid" id="fb" aria-live="polite"></div>`;
+  $("card").querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i)));
+}
+function fb(t,cls){const e=$("fb");if(e){e.textContent=t;e.className="fb "+cls}}
+document.addEventListener("keydown",e=>{
+  const i="1234".indexOf(e.key);if(i<0||!playing||answering)return;
+  const b=$("card").querySelectorAll(".opt")[i];if(b)b.click();
+});
+
+/* ---- the heart of the game ---- */
+const alive=r=>r===run&&playing;
+async function answer(i){
+  if(!playing||answering||!curQ)return;
+  answering=true;const my=run,k=curQ.k,g=gates[k],opts=g.q.opts,ok=opts[i].ok;
+  $("card").querySelectorAll(".opt").forEach((b,n)=>{b.disabled=true;if(opts[n].ok)b.classList.add("ok");else if(n===i)b.classList.add("no")});
+  if(ok){
+    score+=PTS;correct++;lastCorrect=Date.now()-t0;floatText("+"+PTS,"#a8f08c");
+    fb("Correct! The gate swings open.","good");
+  }else{
+    wrong++;appendBlock();
+    fb("Not quite. No points, and the forest grew one more gate.","bad");toast("The maze grew: +1 gate");
+  }
+  crossed++;hud();GC.progress(score,lastCorrect);
+  $("trek").textContent=`Gate ${g.n} done. ${gates.length-crossed} to go.`;
+  g.el.classList.remove("now");g.el.classList.add("open");
+  await sleep(520);if(!alive(my))return;
+  const next=gates[k+1];
+  const pts=[waitPt(g)];
+  const lastIdx=next?next.idx-1:route.length-2;
+  for(let j=g.idx;j<=lastIdx;j++)pts.push(cellC(route[j]));
+  pts.push(next?waitPt(next):endPt());
+  await walk(pts);if(!alive(my))return;
+  if(next){showQuestion(k+1)}
+  else{
+    $("trek").textContent="The treasure is right here!";
+    chestEl.classList.add("open");floatText("Treasure!","#ffe27a");
+    await sleep(1100);if(!alive(my))return;finish("treasure");
+  }
+}
+function appendBlock(){
+  const prev=blocks[blocks.length-1],b=makeBlock(prev.exitCol);blocks.push(b);rebuild();
+  gates.push(makeGate(b));
+  layout();
+  const top=2*B*(blocks.length-1)*tile,fog=document.createElement("div");
+  fog.className="fog";fog.style.top=top+"px";fog.style.width=TC*tile+"px";fog.style.height=(2*B+1)*tile+"px";
+  world.appendChild(fog);requestAnimationFrame(()=>requestAnimationFrame(()=>fog.classList.add("gone")));setTimeout(()=>fog.remove(),1700);
+  chestEl.classList.remove("open","pop");void chestEl.offsetWidth;chestEl.classList.add("pop");
+}
+
+/* ---- run set-up / flow ---- */
+function newRun(){
+  run++;playing=false;mover=null;
+  world.querySelectorAll(".spr,.fog,.flt").forEach(e=>e.remove());
+  gates=[];blocks=[];route=[];deck=[];lastCat=null;usedQ.clear();
+  score=correct=wrong=crossed=cur=0;lastCorrect=null;curQ=null;answering=false;
+  let entry=rnd(W);
+  for(let i=0;i<START_GATES;i++){const b=makeBlock(entry);blocks.push(b);entry=b.exitCol}
+  rebuild();
+  blocks.forEach(b=>gates.push(makeGate(b)));
+  chestEl=addSprite("chest",chestSVG);heroEl=addSprite("hero",heroSVG);heroEl.style.zIndex=5;
+  [px,py]=cellC(route[0]);face=1;
+  layout();camera(0,true);hud();
+  $("card").innerHTML='<p class="idle">Your gate question will appear here. Each gate asks about a different topic.</p>';
+  $("trek").textContent="Ready to enter the forest.";
+}
+async function play(){
+  playerName=GC.id||"Explorer";
+  newRun();
+  $("ov").classList.add("hide");
+  const my=run;playing=true;t0=Date.now();hud();
+  $("trek").textContent="Heading for the first gate…";
+  const pts=route.slice(0,gates[0].idx).map(cellC);pts.push(waitPt(gates[0]));
+  await walk(pts);if(!alive(my))return;
+  showQuestion(0);
+}
+function finish(reason){
+  if(!playing)return;
+  playing=false;mover=null;heroEl.classList.remove("walking");hud();
+  const won=reason==="treasure",ms=Date.now()-t0;
+  lastRes={name:playerName,score,correct,won,ms:won?ms:DUR};
+  board.push(lastRes);board.sort((a,b)=>b.score-a.score||a.ms-b.ms);
+  $("card").innerHTML=`<div class="q">${won?"Treasure found!":"Time’s up!"}</div><p class="idle">${won?"You crossed the whole forest maze.":"The forest closed in before you reached the chest."} You answered <b>${correct}</b> correctly for <b>${score}</b> points.</p>`;
+  $("trek").textContent=won?"Treasure found.":"Time’s up.";
+  panel(true);
+  GC.end(score,correct+" correct"+(won?" · treasure found":""),lastCorrect);
+}
+
+/* ---- start / result panel ---- */
+function table(){
+  if(!board.length)return"";
+  const rank=b=>1+board.filter(x=>x.score>b.score||(x.score===b.score&&x.ms<b.ms)).length;
+  return `<small class="note">This device only, since the page was loaded. The official standings are on the organiser’s dashboard.</small>
+  <table><tr><th>#</th><th>Player</th><th>Score</th><th>Correct</th><th>Treasure</th></tr>`+
+  board.map(b=>`<tr class="${b===lastRes&&!playing?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.score}</td><td>${b.correct}</td><td>${b.won?(b.ms/1000).toFixed(1)+"s":"–"}</td></tr>`).join("")+`</table>`;
+}
+function panel(over){
+  const p=$("panel");
+  if(over){
+    p.innerHTML=`<h2>${lastRes.won?"Treasure found":"Time’s up"}, ${esc(playerName)}!</h2>
+    <p>Score <b>${score}</b> · ${correct} correct · ${wrong} wrong. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    <button class="go" id="go">Next player ▶</button><button class="alt" id="rs">🏠 Return home</button>`;
+    $("rs").onclick=()=>GC.goHome();
+  }else{
+    p.innerHTML=`<h2>Cross the forest maze</h2>
+    <ul><li>Walk the trail to the treasure chest. <b>${START_GATES} gates</b> block the way, and each asks one multiple-choice question from a <b>different topic</b>.</li>
+    <li><b>Correct:</b> the gate opens and you score <b>${PTS}</b> points.</li>
+    <li><b>Wrong:</b> no points. The gate still opens, but the maze grows and <b>one more gate</b> is added at the end.</li>
+    <li>You have <b>1 minute</b> in total. Keys 1 to 4 pick an answer.</li></ul>
+    <button class="go" id="go">Start ▶</button>${table()}`;
+  }
+  $("go").onclick=()=>GC.begin(play);$("ov").classList.remove("hide");
+}
+
+GC.init({
+  game:"Treasure Hunt",video:"videos/treasure-hunt.mp4",scoreLabel:"Score",
+  rules:[
+   "Walk the forest trail to the treasure chest. <b>"+START_GATES+" gates</b> block the way, and each asks a multiple-choice question from a <b>different topic</b>.",
+   "A <b>correct</b> answer opens the gate and scores <b>"+PTS+" points</b>.",
+   "A <b>wrong</b> answer scores nothing. The gate still opens, but the maze grows and <b>one more question</b> is added.",
+   "You have <b>1 minute</b> in total. Reach the chest to win. Keys 1 to 4 pick an answer."
+  ]
+});
+addEventListener("resize",()=>{if(route.length){layout();camera(0,true)}});
+newRun();panel(false);
+raf=requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
