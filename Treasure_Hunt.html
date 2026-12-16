@@ -131,6 +131,7 @@ button:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
 </main>
 <div id="ov"><div class="panel" id="panel"></div></div>
 
+<script src="game-sound.js"></script>
 <script src="game-common.js"></script>
 <script>
 (()=>{
@@ -144,7 +145,7 @@ const DUR=60000;         /* the whole game lasts 60 seconds */
 const PTS=10;            /* points for a correct answer (wrong answers never score) */
 const SPEED=10;          /* walking speed in tiles per second */
 
-/* Same 7 categories as Category Sort. Colours match that game. */
+/* The 7 topic categories used across the event. Every gate asks about a different one. */
 const CATS={
  PRO:{name:"My Proficy",color:"#059669"},
  PDP:{name:"PDP",color:"#9333ea"},
@@ -211,6 +212,7 @@ const BANK=[
 ];
 
 /* ---- helpers ---- */
+const GS=window.GameSound||{play(){},playIn(){},music(){},mount(){},unlock(){}};
 const GC=window.GameCommon||{init(){},begin(f){f()},progress(){},end(){},goHome(){location.reload()},id:"Explorer"};
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n);
@@ -226,7 +228,7 @@ let tile=36,Tr=0,tiles=null,blocks=[],route=[],gates=[];
 let px=0,py=0,face=1,mover=null,camY=0;
 let run=0,playing=false,answering=false,t0=0,raf=0,lastTs=0;
 let score=0,correct=0,wrong=0,crossed=0,cur=0,lastCorrect=null,curQ=null;
-let deck=[],lastCat=null,usedQ=new Set();
+let deck=[],lastCat=null,usedQ=new Set(),stepAcc=0,lastTick=-1;
 let board=[],lastRes=null,playerName="";
 const view=$("view"),world=$("world"),cv=$("cv");
 let heroEl,chestEl;
@@ -390,6 +392,7 @@ function walk(points){
 }
 function stepMover(dt){
   let d=SPEED*dt;
+  stepAcc+=d;if(stepAcc>=.95){stepAcc=0;GS.play("step")}
   while(mover&&d>0){
     const [tx,ty]=mover.pts[mover.i],dx=tx-px,dy=ty-py,dist=Math.hypot(dx,dy);
     if(Math.abs(dx)>.02)face=dx>0?1:-1;
@@ -419,6 +422,7 @@ function hud(){
   $("clock").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   $("tm").classList.toggle("low",playing&&s<=15);
   $("sc").textContent=score;
+  if(playing&&left<=10&&left>0&&left!==lastTick){lastTick=left;GS.play("tick")}
   $("gl").textContent=Math.max(0,gates.length-crossed);
   $("bar").style.width=(gates.length?crossed/gates.length*100:0)+"%";
 }
@@ -439,7 +443,7 @@ function showQuestion(k){
    <div class="q">${esc(q.q)}</div>
    <div class="opts">${q.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${i+1}</b><span>${esc(o.t)}</span></button>`).join("")}</div>
    <div class="fb mid" id="fb" aria-live="polite"></div>`;
-  $("card").querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i)));
+  $("card").querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{if(!answering)GS.play("tap");answer(+b.dataset.i)}));
 }
 function fb(t,cls){const e=$("fb");if(e){e.textContent=t;e.className="fb "+cls}}
 document.addEventListener("keydown",e=>{
@@ -454,15 +458,15 @@ async function answer(i){
   answering=true;const my=run,k=curQ.k,g=gates[k],opts=g.q.opts,ok=opts[i].ok;
   $("card").querySelectorAll(".opt").forEach((b,n)=>{b.disabled=true;if(opts[n].ok)b.classList.add("ok");else if(n===i)b.classList.add("no")});
   if(ok){
-    score+=PTS;correct++;lastCorrect=Date.now()-t0;floatText("+"+PTS,"#a8f08c");
+    score+=PTS;correct++;lastCorrect=Date.now()-t0;floatText("+"+PTS,"#a8f08c");GS.play("correct");
     fb("Correct! The gate swings open.","good");
   }else{
-    wrong++;appendBlock();
+    wrong++;appendBlock();GS.play("wrong");GS.playIn(.3,"grow");
     fb("Not quite. No points, and the forest grew one more gate.","bad");toast("The maze grew: +1 gate");
   }
   crossed++;hud();GC.progress(score,lastCorrect);
   $("trek").textContent=`Gate ${g.n} done. ${gates.length-crossed} to go.`;
-  g.el.classList.remove("now");g.el.classList.add("open");
+  g.el.classList.remove("now");g.el.classList.add("open");GS.play("gate");
   await sleep(520);if(!alive(my))return;
   const next=gates[k+1];
   const pts=[waitPt(g)];
@@ -473,7 +477,7 @@ async function answer(i){
   if(next){showQuestion(k+1)}
   else{
     $("trek").textContent="The treasure is right here!";
-    chestEl.classList.add("open");floatText("Treasure!","#ffe27a");
+    chestEl.classList.add("open");floatText("Treasure!","#ffe27a");GS.play("chest");
     await sleep(1100);if(!alive(my))return;finish("treasure");
   }
 }
@@ -507,7 +511,8 @@ async function play(){
   playerName=GC.id||"Explorer";
   newRun();
   $("ov").classList.add("hide");
-  const my=run;playing=true;t0=Date.now();hud();
+  const my=run;playing=true;t0=Date.now();lastTick=-1;hud();
+  GS.unlock();GS.play("start");GS.music("forest");
   $("trek").textContent="Heading for the first gate…";
   const pts=route.slice(0,gates[0].idx).map(cellC);pts.push(waitPt(gates[0]));
   await walk(pts);if(!alive(my))return;
@@ -515,12 +520,13 @@ async function play(){
 }
 function finish(reason){
   if(!playing)return;
-  playing=false;mover=null;heroEl.classList.remove("walking");hud();
+  playing=false;mover=null;heroEl.classList.remove("walking");hud();GS.music(null);
   const won=reason==="treasure",ms=Date.now()-t0;
   lastRes={name:playerName,score,correct,won,ms:won?ms:DUR};
   board.push(lastRes);board.sort((a,b)=>b.score-a.score||a.ms-b.ms);
   $("card").innerHTML=`<div class="q">${won?"Treasure found!":"Time’s up!"}</div><p class="idle">${won?"You crossed the whole forest maze.":"The forest closed in before you reached the chest."} You answered <b>${correct}</b> correctly for <b>${score}</b> points.</p>`;
   $("trek").textContent=won?"Treasure found.":"Time’s up.";
+  GS.play(won?"win":"timeup");
   panel(true);
   GC.end(score,correct+" correct"+(won?" · treasure found":""),lastCorrect);
 }
@@ -561,6 +567,7 @@ GC.init({
   ]
 });
 addEventListener("resize",()=>{if(route.length){layout();camera(0,true)}});
+GS.mount();
 newRun();panel(false);
 raf=requestAnimationFrame(frame);
 })();

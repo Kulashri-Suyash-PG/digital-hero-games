@@ -43,8 +43,6 @@ ADMIN_SESSION_HOURS = 8
 #           becomes 100% instead). Raise/lower it to make totals harder/easier to max out.
 #
 #   Every game lasts 1 minute.
-#   Category Sort : a term spawns at least 3 s apart -> at most 21 terms in 60 s; each is worth 10 + streak
-#                   bonus (max 10)  ->  21 * 10 + (0+1+..+10) + 10 * 10 = 365
 #   Data Word Hunt: 0-9 words
 #   Emoji Decoder : max 20 per answer (10 + 5 speed + 5 streak); the game waits 350 ms after a correct
 #                   answer, so at most 171 answers in 60 s  ->  171 * 20 = 3420
@@ -52,7 +50,6 @@ ADMIN_SESSION_HOURS = 8
 #                   very best, at most about 40 answers in 60 s  ->  max 400
 GAMES = {
     "Treasure Hunt":  {"max": 400,  "min_sec": 0,  "par": 60, "tiebreak": "Last correct"},
-    "Category Sort":  {"max": 365,  "min_sec": 55, "par": 200},
     "Data Word Hunt": {"max": 9,    "min_sec": 0,  "par": 9, "tiebreak": "Last find"},
     "Emoji Decoder":  {"max": 3420, "min_sec": 55, "par": 300},
 }

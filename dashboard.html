@@ -75,6 +75,7 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
 .ok-t{color:var(--ok);font-weight:700}.pend{color:var(--warn)}
 #cele{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 40%,#2a1f5af5,#050816fc 70%);display:flex;align-items:center;justify-content:center;padding:16px;overflow:hidden}
 #cele.hide{display:none}
+#c-snd{position:absolute;top:14px;right:14px;z-index:4;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff55;background:#0008;color:#fff;font-size:20px;cursor:pointer;padding:0}
 #cc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #bal{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .bln{position:absolute;bottom:-160px;width:var(--s);height:calc(var(--s)*1.22);border-radius:50% 50% 50% 50%/58% 58% 42% 42%;background:radial-gradient(circle at 32% 28%,#fff9,transparent 28%),var(--c);animation:rise var(--d) linear var(--dl) infinite;box-shadow:inset -6px -8px 14px #0003}
@@ -104,7 +105,7 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
 </div></div>
 
 <div id="rs" class="hide"><div id="rs-body"></div></div>
-<div id="cele" class="hide" role="dialog" aria-modal="true"><canvas id="cc"></canvas><div id="bal"></div><div class="cbox" id="cbox"></div></div>
+<div id="cele" class="hide" role="dialog" aria-modal="true"><canvas id="cc"></canvas><button id="c-snd" type="button" title="Sound on/off" aria-label="Sound on or off">🔊</button><div id="bal"></div><div class="cbox" id="cbox"></div></div>
 <div id="toast" role="status"></div>
 
 <div class="shell">
@@ -153,9 +154,11 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
   <section class="card" id="v-scores" hidden></section>
 </div>
 
+<script src="game-sound.js"></script>
 <script>
 window.addEventListener("error",function(e){var w=document.getElementById("warn");if(w){w.hidden=false;w.textContent="⚠ Script error: "+e.message+(e.lineno?" (line "+e.lineno+")":"")}});
 (function(){
+  var GS=window.GameSound||{play:function(){},playIn:function(){},music:function(){},unlock:function(){},toggleSfx:function(){},state:function(){return{sfx:false}}};
   var $=function(id){return document.getElementById(id)};
   var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
   var token="", data=null, M=null, tab="board", timer=null, filter="", psel={}, gameSel="", lastOk="", sortMode="new", groupSel=null, toastT=null, celeStop=null;
@@ -470,7 +473,8 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
     var el=$("cele"),box=$("cbox"),cv=$("cc"),ctx=cv.getContext("2d"),bal=$("bal");
     var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
     var timers=[],raf=0,parts=[],alive=true,COL=["#ffd76a","#ff8bb5","#66e4e8","#9c8cff","#4ade80","#fb923c","#ffffff"];
-    el.classList.remove("hide");
+    el.classList.remove("hide");GS.unlock();
+    var sb=$("c-snd");function snd(){sb.textContent=GS.state().sfx?"🔊":"🔇"}snd();sb.onclick=function(){GS.toggleSfx();snd()};
     function size(){cv.width=innerWidth;cv.height=innerHeight}
     size();addEventListener("resize",size);
     function close(){
@@ -480,7 +484,7 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
     }
     function onKey(e){if(e.key==="Escape")close()}
     document.addEventListener("keydown",onKey);celeStop=close;
-    function drum(n){box.innerHTML='<div class="drum">🥁 And the winner of <b>'+esc(g.name)+'</b> is…</div><div class="cnt">'+n+'</div>'}
+    function drum(n){GS.play("drum",4-n);box.innerHTML='<div class="drum">🥁 And the winner of <b>'+esc(g.name)+'</b> is…</div><div class="cnt">'+n+'</div>'}
     function burst(x,y,dir,radial){
       for(var i=0;i<(radial?70:90);i++){
         var a=radial?Math.random()*Math.PI*2:-Math.PI/2+dir*Math.random()*.85+(Math.random()-.5)*.35,v=radial?3+Math.random()*8:9+Math.random()*11;
@@ -513,17 +517,18 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
         (tie?'':'<div class="chips">'+data.games.map(function(x){var s=w0.by[x];return'<span>'+esc(x)+': <b>'+(s&&state(s)==="done"&&s.score!==null?s.score:"–")+'</b></span>'}).join("")+'</div>')+
         '<div class="rrow"><button id="c-again">🎉 Celebrate again</button><button id="c-close" class="go">Close</button></div>';
       $("c-close").onclick=close;
+      GS.play("fanfare");GS.playIn(.35,"cheer");GS.playIn(.15,"whoosh");
       $("c-again").onclick=function(){celebrate(g,winners,score,note)};
       var n=0,iv=setInterval(function(){n++;var v=score*Math.min(1,n/40);$("cnum").textContent=pct1(v);if(n>=40)clearInterval(iv)},30);timers.push(iv);
       if(reduce)return;
       balloons();frame();
       [0,500,1000,1600,2400,3300,4400,5800].forEach(function(t,i){timers.push(setTimeout(function(){
-        burst(0,innerHeight,1);burst(innerWidth,innerHeight,-1);
-        if(i%2)burst(innerWidth*(.2+Math.random()*.6),innerHeight*(.15+Math.random()*.3),0,true);
+        burst(0,innerHeight,1);burst(innerWidth,innerHeight,-1);GS.play("pop");GS.playIn(.08,"pop");
+        if(i%2){burst(innerWidth*(.2+Math.random()*.6),innerHeight*(.15+Math.random()*.3),0,true);GS.playIn(.16,"pop")}
       },t))});
     }
     if(reduce)reveal();
-    else{drum(3);timers.push(setTimeout(function(){drum(2)},800),setTimeout(function(){drum(1)},1600),setTimeout(reveal,2400))}
+    else{GS.play("roll",2.4);drum(3);timers.push(setTimeout(function(){drum(2)},800),setTimeout(function(){drum(1)},1600),setTimeout(reveal,2400))}
   }
 
   /* ---------------------------------------------------------------- reset */

@@ -60,10 +60,13 @@
     var s = document.createElement("style");
     s.id = "gc-css";
     s.textContent =
-      ".gc-ov{position:fixed;inset:0;z-index:99999;background:rgba(10,12,24,.74);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
-      ".gc-card{--b:#fff;--i:#1b1f2a;--m:#667085;--l:#d9dde7;--a:#4f46e5;--w:#fff4d6;--wi:#7a4b00;--wl:#f3c969;background:var(--b);color:var(--i);border:1px solid var(--l);border-radius:18px;padding:22px;width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.4);line-height:1.45;font-size:15px;text-align:left;box-sizing:border-box}" +
+      ".gc-ov{position:fixed;inset:0;z-index:99999;background:rgba(10,12,24,.74);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto;-webkit-overflow-scrolling:touch;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+      ".gc-card{--b:#fff;--i:#1b1f2a;--m:#667085;--l:#d9dde7;--a:#4f46e5;--w:#fff4d6;--wi:#7a4b00;--wl:#f3c969;background:var(--b);color:var(--i);border:1px solid var(--l);border-radius:18px;padding:22px;width:100%;max-width:520px;margin:auto;box-shadow:0 20px 50px rgba(0,0,0,.4);line-height:1.45;font-size:15px;text-align:left;box-sizing:border-box}" +
       "@media (prefers-color-scheme:dark){.gc-card{--b:#181c30;--i:#eceff8;--m:#9aa3bd;--l:#2c3252;--a:#818cf8;--w:#3b2f10;--wi:#ffe3a1;--wl:#8a6a1f}}" +
       ".gc-card *{box-sizing:border-box}" +
+      ".gc-card input.gc-big{font-size:26px;font-weight:800;text-align:center;letter-spacing:.14em;padding:14px 12px}" +
+      ".gc-card input.gc-in{font-size:16px}" +
+      ".gc-note{margin-top:14px}" +
       ".gc-card h2{margin:0 0 10px;font-size:21px;color:var(--i)}" +
       ".gc-card p{margin:0 0 12px;color:var(--m);font-size:14px}" +
       ".gc-warn{background:var(--w);color:var(--wi);border:1px solid var(--wl);border-radius:12px;padding:12px;margin:0 0 14px;font-size:14px}" +
@@ -90,7 +93,27 @@
     ov.className = "gc-ov";
     ov.innerHTML = '<div class="gc-card" role="dialog" aria-modal="true">' + html + "</div>";
     document.body.appendChild(ov);
+    fitToViewport(ov);
     return ov;
+  }
+  /* A phone / tablet keyboard covers the lower part of the screen. Keep the popup inside the part
+     that is still visible, and scroll the box being typed in into view, so the typing is never hidden. */
+  function fitToViewport(ov) {
+    var vv = window.visualViewport;
+    function reveal() {
+      var f = ov.querySelector("input:focus, textarea:focus");
+      if (f && f.scrollIntoView) { try { f.scrollIntoView({ block: "center" }); } catch (e) { f.scrollIntoView(); } }
+    }
+    ov.addEventListener("focusin", function () { setTimeout(reveal, 120); setTimeout(reveal, 450); });
+    if (!vv) return;
+    function fit() {
+      if (!ov.isConnected) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); return; }
+      ov.style.inset = "auto";
+      ov.style.top = vv.offsetTop + "px"; ov.style.left = vv.offsetLeft + "px";
+      ov.style.width = vv.width + "px"; ov.style.height = vv.height + "px";
+      reveal();
+    }
+    vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit();
   }
   function notice(title, text) {
     var ov = modal("<h2>" + esc(title) + "</h2><p>" + text + '</p><div class="gc-row"><button class="gc-btn" id="gc-close">OK</button></div>');
@@ -103,11 +126,11 @@
     return new Promise(function (resolve) {
       var ov = modal(
         "<h2>Enter your Player ID</h2>" +
-        "<p>A Player ID is required to start <b>" + esc(cfg.game) + "</b>. Each player can play each game only once.</p>" +
-        '<div class="gc-warn">⚠️ <b>Enter your correct Player ID.</b> If you enter a wrong ID, your scores will be calculated against the wrong player and may lead to a faulty result.</div>' +
-        '<input class="gc-in" id="gc-id" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Your Player ID">' +
+        '<input class="gc-in gc-big" id="gc-id" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="6" autocomplete="off" placeholder="Player ID">' +
         '<div class="gc-err" id="gc-err"></div>' +
-        '<div class="gc-row"><button class="gc-btn alt" id="gc-cancel">Cancel</button><button class="gc-btn" id="gc-ok">Continue</button></div>'
+        '<div class="gc-row"><button class="gc-btn alt" id="gc-cancel">Cancel</button><button class="gc-btn" id="gc-ok">Continue</button></div>' +
+        "<p class=\"gc-note\">A Player ID is required to start <b>" + esc(cfg.game) + "</b>. Each player can play each game only once.</p>" +
+        '<div class="gc-warn">⚠️ <b>Enter your correct Player ID.</b> If you enter a wrong ID, your scores will be calculated against the wrong player and may lead to a faulty result.</div>'
       );
       var inp = ov.querySelector("#gc-id"), err = ov.querySelector("#gc-err"), ok = ov.querySelector("#gc-ok");
       setTimeout(function () { inp.focus(); }, 30);
@@ -187,6 +210,7 @@
   /* ------------------------------------------------------------------ public API (games) */
   async function begin(startFn) {
     if (busy) return;
+    try { if (window.GameSound) window.GameSound.unlock(); } catch (e) {}
     busy = true;
     try {
       var id = await askId();
