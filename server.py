@@ -100,6 +100,15 @@ CREATE TABLE IF NOT EXISTS group_members (
     player_id INTEGER PRIMARY KEY REFERENCES player_info(player_id),
     group_id  INTEGER NOT NULL REFERENCES groups(group_id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS feedback (
+    feedback_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    player_id    INTEGER NOT NULL,
+    rating       INTEGER NOT NULL,
+    emoji        TEXT NOT NULL,
+    rating_label TEXT NOT NULL,
+    suggestions  TEXT NOT NULL DEFAULT '',
+    submitted_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 """
 
 def db():
@@ -177,6 +186,31 @@ def api_register(b):
             except sqlite3.IntegrityError:
                 con.rollback()          # ID or email taken a split second ago - retry
         raise Err(500, "retry", "Could not generate an ID, please try again.")
+    finally:
+        con.close()
+
+def api_feedback(b):
+    try:
+        pid = int(str(b.get("player_id", "")).strip())
+    except ValueError:
+        raise Err(400, "bad_player_id", "Please enter a valid numeric Player ID.")
+    try:
+        rating = int(b.get("rating"))
+    except (TypeError, ValueError):
+        raise Err(400, "bad_rating", "Please select one of the 5 emojis.")
+    if rating < 1 or rating > 5:
+        raise Err(400, "bad_rating", "Rating must be between 1 and 5.")
+    emoji = str(b.get("emoji", "")).strip()[:16] or "🙂"
+    rating_label = str(b.get("rating_label", "")).strip()[:30] or str(rating)
+    suggestions = str(b.get("suggestions", "")).strip()[:1000]
+    con = db()
+    try:
+        con.execute(
+            "INSERT INTO feedback(player_id, rating, emoji, rating_label, suggestions) VALUES (?,?,?,?,?)",
+            (pid, rating, emoji, rating_label, suggestions)
+        )
+        con.commit()
+        return {"ok": True}
     finally:
         con.close()
 
@@ -324,6 +358,7 @@ def api_admin_data(h=None):
             "players": rows(con, "SELECT player_id, email, department, registered_at FROM player_info ORDER BY registered_at DESC, player_id DESC"),
             "groups": groups_list(con),
             "scores": rows(con, "SELECT score_id, player_id, game, score, tiebreak_ms, time_played_sec, started_at, finished_at, completed FROM scores WHERE game IN (%s) ORDER BY score_id DESC" % ",".join("'%s'" % g.replace("'", "''") for g in GAMES)),   # scores of removed games stay in the file but are hidden
+            "feedback": rows(con, "SELECT feedback_id, player_id, rating, emoji, rating_label, suggestions, submitted_at FROM feedback ORDER BY feedback_id DESC"),
         }
     finally:
         con.close()
@@ -428,7 +463,7 @@ def api_admin_delete_score(b):
     finally:
         con.close()
 
-POST_ROUTES = {"/api/register": api_register,
+POST_ROUTES = {"/api/register": api_register, "/api/feedback": api_feedback,
                "/api/start": api_start, "/api/finish": api_finish, "/api/progress": api_progress}
 ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score,
               "/api/admin/group_save": api_admin_group_save, "/api/admin/group_delete": api_admin_group_delete}

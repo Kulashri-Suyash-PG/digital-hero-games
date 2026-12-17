@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Feedback · Data Playground</title>
+<style>
+:root{
+  --bg:#090d1c;--panel:#121a30;--panel2:#18233d;--ink:#f4f7ff;
+  --muted:#a4b0ca;--line:#2a3655;--cyan:#66e4e8;--violet:#9c8cff;--good:#65e6bc;--bad:#f87171;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:var(--ink);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:radial-gradient(ellipse at 12% 0%,#1c2850 0,transparent 40%),
+             radial-gradient(ellipse at 92% 25%,#26204b 0,transparent 38%),var(--bg);
+}
+button,input,textarea{font:inherit}
+.shell{max-width:680px;margin:auto;padding:28px 20px 64px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:32px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:.02em;text-decoration:none;color:var(--ink)}
+.brand-mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#0b1224;font-size:20px;box-shadow:0 8px 24px #66e4e833}
+.nav-actions{display:flex;align-items:center;gap:8px}
+.back-btn{border:1px solid #394665;border-radius:10px;padding:9px 14px;background:#17213a;color:#eaf0ff;font-weight:700;text-decoration:none;font-size:14px;cursor:pointer}
+.back-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.card{
+  background:linear-gradient(160deg,#17213a,#10182b);
+  border:1px solid #2b3859;border-radius:22px;padding:28px;
+  box-shadow:0 20px 50px #0007;
+}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+.eyebrow:before{content:"";width:20px;height:1px;background:var(--cyan)}
+h1{margin:10px 0 8px;font-size:clamp(28px,5vw,38px);letter-spacing:-.04em;line-height:1.08}
+.sub{margin:0 0 24px;color:var(--muted);font-size:15px;line-height:1.55}
+.field{margin-bottom:22px}
+label.lbl{display:block;font-weight:750;font-size:14px;margin-bottom:8px}
+label.lbl span.opt{color:var(--muted);font-weight:500;font-size:12px;margin-left:4px}
+input[type="text"],textarea{
+  width:100%;background:#0c1328;color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+  transition:border-color .2s,box-shadow .2s;
+}
+input[type="text"]:focus,textarea:focus{
+  outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px #66e4e822;
+}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+.emoji-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.emoji-choice{position:relative}
+.emoji-choice input{position:absolute;opacity:0;pointer-events:none}
+.emoji-tile{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:14px 6px;border-radius:14px;cursor:pointer;text-align:center;
+  background:#0e162c;border:1px solid var(--line);transition:transform .16s,border-color .16s,background .16s;
+}
+.emoji-tile:hover{transform:translateY(-2px);border-color:#5b6ea3}
+.emoji-tile .em{font-size:28px;line-height:1}
+.emoji-tile .txt{font-size:11px;font-weight:700;color:var(--muted)}
+.emoji-choice input:checked + .emoji-tile{
+  background:linear-gradient(160deg,#1d2d52,#16213d);
+  border-color:var(--cyan);box-shadow:0 0 0 2px #66e4e833;
+}
+.emoji-choice input:checked + .emoji-tile .txt{color:var(--ink)}
+.emoji-choice input:focus-visible + .emoji-tile{outline:2px solid var(--violet);outline-offset:2px}
+.submit-btn{
+  width:100%;border:0;border-radius:12px;padding:14px 18px;
+  background:linear-gradient(110deg,var(--cyan),var(--violet));
+  color:#091021;font-weight:850;font-size:15px;cursor:pointer;
+  box-shadow:0 10px 28px #66e4e830;transition:transform .15s,opacity .15s;
+}
+.submit-btn:hover{transform:translateY(-1px)}
+.submit-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.msg{margin-top:14px;font-size:14px;font-weight:700;min-height:20px}
+.msg.err{color:var(--bad)}
+.msg.ok{color:var(--good)}
+.done-box{display:none;text-align:center;padding:18px 6px}
+.done-box.show{display:block}
+.done-box .big-em{font-size:48px;margin-bottom:10px}
+.done-box h2{margin:0 0 8px;font-size:24px}
+.done-box p{margin:0 0 20px;color:var(--muted);line-height:1.55}
+.done-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.sec-btn{border:1px solid #394665;border-radius:11px;padding:11px 16px;background:#17213a;color:#eaf0ff;font-weight:750;cursor:pointer;text-decoration:none}
+@media(max-width:520px){
+  .card{padding:20px 16px}
+  .emoji-row{gap:6px}
+  .emoji-tile{padding:11px 4px}
+  .emoji-tile .em{font-size:24px}
+  .emoji-tile .txt{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav">
+    <a class="brand" href="Data_Playground_Landing_Page.html">
+      <span class="brand-mark">✦</span>
+      <span>DATA PLAYGROUND</span>
+    </a>
+    <div class="nav-actions">
+      <button class="back-btn" id="fsBtn" type="button" title="Toggle full screen"><span id="fsIcon">⛶</span> <span id="fsText">Full screen</span></button>
+      <a class="back-btn" href="Data_Playground_Landing_Page.html">← Back to Games</a>
+    </div>
+  </nav>
+
+  <main class="card">
+    <div id="formWrap">
+      <div class="eyebrow">EVENT FEEDBACK</div>
+      <h1>How was the event?</h1>
+      <p class="sub">Share your Player ID, pick an emoji for how you liked the event, and leave any suggestions.</p>
+
+      <form id="fbForm" novalidate>
+        <div class="field">
+          <label class="lbl" for="playerId">Player ID</label>
+          <input id="playerId" name="player_id" type="text" inputmode="numeric" placeholder="e.g. 104" required autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="lbl">How do you like the Event?</label>
+          <div class="emoji-row" role="radiogroup" aria-label="How do you like the Event?">
+            <label class="emoji-choice">
+              <input type="radio" name="rating" value="1" data-emoji="😡" data-label="Terrible">
+              <span class="emoji-tile"><span class="em">😡</span><span class="txt">Terrible</span></span>
+            </label>
+            <label class="emoji-choice">
+              <input type="radio" name="rating" value="2" data-emoji="😕" data-label="Not great">
+              <span class="emoji-tile"><span class="em">😕</span><span class="txt">Not great</span></span>
+            </label>
+            <label class="emoji-choice">
+              <input type="radio" name="rating" value="3" data-emoji="🙂" data-label="Okay">
+              <span class="emoji-tile"><span class="em">🙂</span><span class="txt">Okay</span></span>
+            </label>
+            <label class="emoji-choice">
+              <input type="radio" name="rating" value="4" data-emoji="😄" data-label="Good">
+              <span class="emoji-tile"><span class="em">😄</span><span class="txt">Good</span></span>
+            </label>
+            <label class="emoji-choice">
+              <input type="radio" name="rating" value="5" data-emoji="🤩" data-label="Loved it">
+              <span class="emoji-tile"><span class="em">🤩</span><span class="txt">Loved it</span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="lbl" for="suggestions">Any suggestions? <span class="opt">(optional)</span></label>
+          <textarea id="suggestions" name="suggestions" maxlength="1000" placeholder="What did you enjoy, or what could make future events even better?"></textarea>
+        </div>
+
+        <button class="submit-btn" id="submitBtn" type="submit">Submit Feedback</button>
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <div class="done-box" id="doneBox">
+      <div class="big-em" id="doneEmoji">🤩</div>
+      <h2>Thanks for your feedback!</h2>
+      <p>Your rating and suggestions have been recorded.</p>
+      <div class="done-actions">
+        <a class="sec-btn" href="Data_Playground_Landing_Page.html">Back to Landing Page</a>
+        <button class="sec-btn" type="button" id="anotherBtn">Submit another</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(()=>{
+  const fsBtn = document.getElementById("fsBtn");
+  const fsIcon = document.getElementById("fsIcon");
+  const fsText = document.getElementById("fsText");
+  function fsEl() {
+    return document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+  }
+  function updFsUi() {
+    const on = !!fsEl();
+    fsIcon.textContent = on ? "✕" : "⛶";
+    fsText.textContent = on ? "Exit full screen" : "Full screen";
+  }
+  fsBtn.addEventListener("click", () => {
+    if (fsEl()) {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+      if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); }
+    } else {
+      const el = document.documentElement;
+      const rq = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if (rq) { const p = rq.call(el); if (p && p.catch) p.catch(() => {}); }
+    }
+  });
+  ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange", "MSFullscreenChange"].forEach((ev) => {
+    document.addEventListener(ev, updFsUi);
+  });
+  updFsUi();
+
+  const pidInput = document.getElementById("playerId");
+  const sugInput = document.getElementById("suggestions");
+  const form = document.getElementById("fbForm");
+  const btn = document.getElementById("submitBtn");
+  const msg = document.getElementById("msg");
+  const formWrap = document.getElementById("formWrap");
+  const doneBox = document.getElementById("doneBox");
+  const doneEmoji = document.getElementById("doneEmoji");
+
+  try {
+    const savedId = (window.GameCommon && window.GameCommon.id) || localStorage.getItem("dp.player_id") || "";
+    if (savedId) pidInput.value = savedId;
+  } catch (e) {}
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    msg.textContent = "";
+    msg.className = "msg";
+
+    const player_id = pidInput.value.trim();
+    const checked = form.querySelector('input[name="rating"]:checked');
+    const suggestions = sugInput.value.trim();
+
+    if (!player_id) {
+      msg.textContent = "Please enter your Player ID.";
+      msg.classList.add("err");
+      pidInput.focus();
+      return;
+    }
+    if (!checked) {
+      msg.textContent = "Please select one of the 5 emojis for how you like the event.";
+      msg.classList.add("err");
+      return;
+    }
+
+    const payload = {
+      player_id,
+      rating: Number(checked.value),
+      emoji: checked.dataset.emoji,
+      rating_label: checked.dataset.label,
+      suggestions
+    };
+
+    btn.disabled = true;
+    btn.textContent = "Submitting…";
+
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Could not submit feedback.");
+      }
+      doneEmoji.textContent = payload.emoji;
+      formWrap.style.display = "none";
+      doneBox.classList.add("show");
+    } catch (err) {
+      msg.textContent = err.message || "Could not reach the server.";
+      msg.classList.add("err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Submit Feedback";
+    }
+  });
+
+  document.getElementById("anotherBtn").addEventListener("click", () => {
+    form.reset();
+    msg.textContent = "";
+    msg.className = "msg";
+    doneBox.classList.remove("show");
+    formWrap.style.display = "";
+  });
+})();
+</script>
+<script src="game-common.js"></script>
+</body>
+</html>

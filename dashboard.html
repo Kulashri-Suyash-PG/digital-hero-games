@@ -29,6 +29,7 @@ input.q{font:inherit;font-size:13px;background:#0c1328;color:var(--ink);border:1
 .wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+td.sug-cell{white-space:normal;min-width:220px;max-width:420px}
 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;background:var(--panel)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tr:hover td{background:#16203a}
@@ -117,6 +118,8 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
       <button id="refresh">↻ Refresh</button>
       <button id="dl-scores">⬇ Scores</button>
       <button id="dl-players">⬇ Players</button>
+      <button id="dl-feedback">⬇ Feedback</button>
+      <button id="fs-btn" type="button" title="Toggle full screen"><span id="fs-icon">⛶</span> <span id="fs-text">Full screen</span></button>
       <button id="reset-all" class="danger">🔄 Reset all scores</button>
       <a class="btn" href="Data_Playground_Landing_Page.html">← Games</a>
       <button id="logout">Log out</button>
@@ -138,6 +141,7 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
     <button class="tab" data-t="group">👥 By group</button>
     <button class="tab" data-t="players">🪪 Player info</button>
     <button class="tab" data-t="scores">🎯 Scores</button>
+    <button class="tab" id="tab-feedback" data-t="feedback">💬 Feedbacks</button>
     <span class="sortbox">Sort players:
       <select class="q" id="sortmode"><option value="new">Newest registered first</option><option value="rank">Rank / ID order</option></select></span>
   </nav>
@@ -152,6 +156,7 @@ button.win.ready{animation:pulse 1.6s ease-in-out infinite}
     <div id="pl-body"></div>
   </section>
   <section class="card" id="v-scores" hidden></section>
+  <section class="card" id="v-feedback" hidden></section>
 </div>
 
 <script src="game-sound.js"></script>
@@ -163,6 +168,25 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
   var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
   var token="", data=null, M=null, tab="board", timer=null, filter="", psel={}, gameSel="", lastOk="", sortMode="new", groupSel=null, toastT=null, celeStop=null;
   try{token=sessionStorage.getItem("dp.token")||""}catch(e){}
+
+  function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement}
+  function updFsUi(){
+    var on=!!fsEl();
+    $("fs-icon").textContent=on?"✕":"⛶";
+    $("fs-text").textContent=on?"Exit full screen":"Full screen";
+  }
+  function toggleFullscreen(){
+    if(fsEl()){
+      var ex=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;
+      if(ex){var p=ex.call(document);if(p&&p.catch)p.catch(function(){})}
+    }else{
+      var el=document.documentElement;
+      var rq=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen||el.msRequestFullscreen;
+      if(rq){var p=rq.call(el);if(p&&p.catch)p.catch(function(){toast("Full screen is not supported or blocked here.",true)})}
+    }
+  }
+  ["fullscreenchange","webkitfullscreenchange","mozfullscreenchange","MSFullscreenChange"].forEach(function(ev){document.addEventListener(ev,updFsUi)});
+  updFsUi();
 
   function toast(msg,bad){var t=$("toast");t.textContent=msg;t.className="on"+(bad?" bad":"");clearTimeout(toastT);toastT=setTimeout(function(){t.className=""},bad?5000:2200)}
   /* newest registration first (registered_at is 'YYYY-MM-DD HH:MM:SS', so text order = time order) */
@@ -264,7 +288,9 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
     $("s-prog").textContent=play+" · "+left;
     var top=M.rows.reduce(function(m,r){return Math.max(m,r.total)},0);
     $("s-top").textContent=top>0?pct1(top)+" pts":"–";
-    boardView();gameView();groupView();playersView();scoresView();
+    var fbList=data.feedback||[];
+    $("tab-feedback").textContent="💬 Feedbacks ("+fbList.length+")";
+    boardView();gameView();groupView();playersView();scoresView();feedbackView();
   }
 
   function cell(s,withTb){
@@ -341,6 +367,26 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
         '<td class="muted">'+esc(s.started_at)+'</td><td class="muted">'+esc(s.finished_at||"–")+'</td></tr>';
     });
     $("v-scores").innerHTML=h+'</tbody></table></div>';
+  }
+
+  function feedbackView(){
+    var list=data.feedback||[];
+    var avg=list.length?(list.reduce(function(a,x){return a+(Number(x.rating)||0)},0)/list.length).toFixed(1):"–";
+    var h='<div class="bar"><h2>Event Feedbacks <span class="muted" style="font-size:13px;font-weight:400">· '+list.length+' response(s)'+(list.length?' · avg '+avg+'/5':'')+'</span></h2>'+
+      '<button id="fb-dl-inline">⬇ Download Feedback</button></div>';
+    if(!list.length){
+      $("v-feedback").innerHTML=h+'<div class="empty">No feedbacks submitted yet.</div>';
+      $("fb-dl-inline").onclick=function(){download(feedbackSheets,"Data_Playground_Feedback")};
+      return;
+    }
+    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Event Rating</th><th>Suggestions</th><th>Submitted</th></tr></thead><tbody>';
+    list.forEach(function(f){
+      h+='<tr><td class="id">'+esc(f.player_id)+'</td><td><span style="font-size:18px;margin-right:6px">'+esc(f.emoji||"")+'</span><b>'+esc(f.rating_label||f.rating)+'</b> <span class="muted">('+esc(f.rating)+'/5)</span></td>'+
+        '<td class="sug-cell">'+(f.suggestions?esc(f.suggestions):'<span class="muted">–</span>')+'</td>'+
+        '<td class="muted">'+esc(f.submitted_at)+'</td></tr>';
+    });
+    $("v-feedback").innerHTML=h+'</tbody></table></div>';
+    $("fb-dl-inline").onclick=function(){download(feedbackSheets,"Data_Playground_Feedback")};
   }
 
   /* ---------------------------------------------------------------- groups */
@@ -664,14 +710,12 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
     data.players.forEach(function(p){a.push([String(p.player_id),p.email,p.department,p.registered_at,M.groupOf[p.player_id]?M.groupOf[p.player_id].name:""])});
     return[["Players",a,[12,34,22,22,16]]];
   }
-  function csvText(aoa){
-    return"\ufeff"+aoa.map(function(r){return r.map(function(v){
-      v=v==null?"":String(v);if(/^[=+\-@]/.test(v)&&isNaN(Number(v)))v="'"+v;   /* no formulas from cell text */
-      return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(",")}).join("\r\n");
-  }
-  function saveBlob(name,text){
-    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));a.download=name;
-    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+  function feedbackSheets(){
+    var a=[["Feedback ID","Player ID","Rating (1-5)","Emoji","Rating Label","Suggestions","Submitted At"]];
+    (data.feedback||[]).forEach(function(f){
+      a.push([f.feedback_id,String(f.player_id),Number(f.rating)||"",f.emoji||"",f.rating_label||"",f.suggestions||"",f.submitted_at||""]);
+    });
+    return[["Feedback",a,[14,12,14,10,16,45,22]]];
   }
   function download(sheets,file){
     if(!data){toast("No data loaded yet.",true);return}
@@ -684,7 +728,7 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
 
   /* ---------------------------------------------------------------- wiring */
   function on(id,fn){$(id).addEventListener("click",function(ev){try{fn(ev)}catch(e){console.error(e);toast("Something went wrong: "+(e&&e.message||e),true)}})}
-  var TABS=["board","game","group","players","scores"];
+  var TABS=["board","game","group","players","scores","feedback"];
   document.querySelectorAll(".tab").forEach(function(b){
     b.addEventListener("click",function(){
       tab=b.dataset.t;
@@ -704,6 +748,8 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
   on("refresh",function(){load().then(function(){toast("Refreshed")}).catch(function(e){toast(e.message,true)})});
   on("dl-scores",function(){download(scoreSheets,"Data_Playground_Scores")});
   on("dl-players",function(){download(playerSheets,"Data_Playground_Players")});
+  on("dl-feedback",function(){download(feedbackSheets,"Data_Playground_Feedback")});
+  on("fs-btn",toggleFullscreen);
   on("reset-all",function(){if(!data){toast("Data not loaded yet. Try Refresh.",true);return}openResetAll()});
   on("logout",function(){lock("")});
   on("enter",login);

@@ -16,25 +16,23 @@ body{margin:0;min-height:100vh;display:flex;justify-content:center;color:#f4e2b0
  background:radial-gradient(800px 520px at 50% -10%,#ff9a3c40,transparent 62%),
   repeating-linear-gradient(90deg,#ffffff05 0 3px,transparent 3px 46px),
   linear-gradient(180deg,var(--dusk),var(--night)) fixed}
-body::before{content:"";position:fixed;left:0;right:0;top:0;height:46px;pointer-events:none;z-index:2;
- background:repeating-radial-gradient(circle at 24px -8px,#2b6a30 0 20px,#1b4a21 21px 26px,transparent 27px 48px);filter:drop-shadow(0 4px 4px #0008)}
-main{width:100%;max-width:900px;padding:56px 14px 18px;display:flex;flex-direction:column;gap:12px;position:relative;z-index:1}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+main{width:100%;max-width:900px;padding:18px 14px 18px;display:flex;flex-direction:column;gap:12px;position:relative;z-index:2}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative;z-index:3}
 .brand{display:flex;align-items:center;gap:10px}
 .relic{font-size:34px;filter:drop-shadow(0 3px 4px #000a)}
 h1{margin:0;font:italic 900 clamp(21px,4.6vw,30px)/1.05 "Palatino Linotype",Georgia,serif;color:#ffd77a;text-shadow:0 2px 0 #5b3406,0 0 18px #ff9a3c55}
 .tag{margin:2px 0 0;font:italic 13px Georgia,serif;color:#cdb784}
-.stats{display:flex;gap:8px}
+.stats{display:flex;gap:8px;position:relative;z-index:3}
 .pill{min-width:72px;text-align:center;padding:6px 12px;border-radius:10px;font-weight:900;font-variant-numeric:tabular-nums;color:#f8e7b8;
  background:linear-gradient(#7a6844,#4a3c24);border:2px solid #a58649;box-shadow:inset 0 1px 0 #fff3,0 4px 10px #000a}
 .pill small{display:block;font:700 10px Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#d8c08a}
 .pill.low{color:#ff8a6e;border-color:#ff6a4a;animation:throb 1s infinite}
 @keyframes throb{50%{transform:scale(1.06)}}
-.track{position:relative;height:36px;border-radius:99px;border:2px solid #7a5c2e;overflow:hidden;
+.track{position:relative;z-index:3;height:36px;border-radius:99px;border:2px solid #7a5c2e;overflow:hidden;
  background:repeating-linear-gradient(90deg,#4a351a 0 16px,#3b2a14 16px 32px);box-shadow:inset 0 3px 8px #000a}
 .track .runner{position:absolute;right:8px;top:3px;font-size:24px;filter:drop-shadow(0 2px 2px #000)}
 .track .lbl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:italic 12px Georgia,serif;color:#d6bf88;white-space:nowrap;pointer-events:none}
-#boulder{position:absolute;left:0;top:1px;font-size:28px;filter:drop-shadow(0 3px 3px #000);animation:roll .8s linear infinite}
+#boulder{position:absolute;left:0;top:1px;z-index:4;font-size:28px;filter:drop-shadow(0 3px 3px #000);animation:roll .8s linear infinite}
 @keyframes roll{to{transform:rotate(360deg)}}
 .track.rumble{animation:shake .25s infinite}
 @keyframes shake{25%{transform:translate(1px,-1px)}75%{transform:translate(-1px,1px)}}
@@ -46,7 +44,7 @@ h1{margin:0;font:italic 900 clamp(21px,4.6vw,30px)/1.05 "Palatino Linotype",Geor
 .c.sel{background:linear-gradient(145deg,#ffb454,#e07a1c);color:#fff;text-shadow:0 1px 2px #6b2d00;box-shadow:0 0 14px var(--torch),inset 0 0 0 1px #fff6;transform:scale(1.06)}
 .c.f{color:#fff;text-shadow:0 1px 2px #0009;border-color:#fff5;box-shadow:inset 0 0 10px #fff4,0 0 8px #0006}
 .c.f.SQL{background:linear-gradient(145deg,#6aa0ff,var(--SQL))}.c.f.BI{background:linear-gradient(145deg,#ffd45a,var(--BI))}.c.f.DS{background:linear-gradient(145deg,#4ddc9e,var(--DS))}.c.f.AI{background:linear-gradient(145deg,#cf8cf5,var(--AI))}
-#words{display:flex;flex-direction:column;gap:7px;flex:0 0 206px;position:sticky;top:56px;padding:12px;border-radius:10px;color:var(--ink);
+#words{display:flex;flex-direction:column;gap:7px;flex:0 0 206px;position:sticky;top:18px;padding:12px;border-radius:10px;color:var(--ink);
  background:linear-gradient(170deg,var(--parch),var(--parch2));border:2px solid #8b6a35;box-shadow:0 10px 22px #000a,inset 0 0 22px #b89a5a77}
 #words::before{content:"RELICS TO RECOVER";font:900 11px Georgia,serif;letter-spacing:.16em;color:#7b5a24;margin-bottom:2px}
 .w{font-size:14px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #a68a52;background:#f6ebc6;display:flex;gap:7px;align-items:center}
@@ -58,7 +56,7 @@ h1{margin:0;font:italic 900 clamp(21px,4.6vw,30px)/1.05 "Palatino Linotype",Geor
 .torch.l{left:max(6px,calc(50% - 560px))}.torch.r{right:max(6px,calc(50% - 560px));animation-delay:.4s}
 @keyframes flick{from{transform:scale(1) rotate(-3deg);opacity:.85}to{transform:scale(1.12) rotate(3deg);opacity:1}}
 @media(max-width:1180px){.torch{display:none}}
-#ov{position:absolute;inset:0;background:#0d0804e8;display:flex;align-items:flex-start;justify-content:center;padding:56px 14px 14px;z-index:5}
+#ov{position:fixed;inset:0;background:#0d0804e8;display:flex;align-items:flex-start;justify-content:center;padding:56px 14px 14px;z-index:10}
 #ov.hide{display:none}
 .panel{width:100%;max-width:560px;margin-top:20px;display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:14px;color:var(--ink);
  background:linear-gradient(170deg,var(--parch),var(--parch2));border:3px solid #8b6a35;box-shadow:0 22px 50px #000d,inset 0 0 30px #b89a5a77}
@@ -289,3 +287,4 @@ build();showPanel(false);
 </script>
 </body>
 </html>
+```[cite: 4]
