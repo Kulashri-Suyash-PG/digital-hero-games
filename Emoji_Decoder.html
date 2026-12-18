@@ -97,7 +97,7 @@ tr.me td{font-weight:800;color:#8a4b0c}
     </div>
     <div class="stats">
       <div class="pill"><small>Score</small><span id="sc">0</span></div>
-      <div class="pill"><small>Streak</small><span id="st">0</span></div>
+      <div class="pill"><small>Solved</small><span id="st">0/15</span></div>
       <div class="pill" id="tm"><small>Time</small><span>1:00</span></div>
     </div>
   </div>
@@ -118,16 +118,16 @@ tr.me td{font-weight:800;color:#8a4b0c}
 const GS=window.GameSound||{play(){},playIn(){},music(){},mount(){},unlock(){}};
 GameCommon.init({
  "game": "Emoji Decoder",
- "video": "videos/emoji-decoder.mp4",
  "scoreLabel": "Score",
  "rules": [
   "Each emoji clue points to a term from our tools and apps. Play detective!",
-  "Pick the right answer from 4 options (keys 1–4 work too). You have <b>1 minute</b>.",
-  "<b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus.",
+  "Pick the right answer from 4 options (keys 1–4 work too). Solve <b>15 cases</b> within <b>1 minute</b>.",
+  "<b>+10</b> per correct answer. Solve all 15 early and get <b>+1 per second left</b>.",
   "<b>−3</b> for a wrong answer, <b>−2</b> for passing."
  ]
 });
-const DUR=60000;
+const DUR=60000,TARGET=15; /* solve TARGET cases to finish early */
+let bonus=0;
 const P=[
 /* Microsoft 365 */
 ["OFFICE 365","🏢3️⃣6️⃣5️⃣","o365"],["SHAREPOINT","📂🤝","o365"],["POWER APP","⚡📱","o365"],["POWER BI","📊⚡","o365"],["POWER AUTOMATE","⚙️🔁","o365"],["MICROSOFT FORMS","📝✅","o365"],
@@ -149,7 +149,7 @@ const $=id=>document.getElementById(id);
 let state="idle",queue=[],hist=[],cur=null,lock=false,score=0,streak=0,right=0,wrong=0,skipped=0,name="",board=[],last=null,startAt=0,endAt=0,qAt=0,timer,caseNo=0,lastTick=-1,stampT;
 
 function hud(){
-  $("sc").textContent=score;$("st").textContent=streak;GameCommon.progress&&GameCommon.progress(score);
+  $("sc").textContent=score;$("st").textContent=right+"/"+TARGET;GameCommon.progress&&GameCommon.progress(score);
   const s=state==="play"?Math.max(0,Math.ceil((endAt-Date.now())/1000)):60;
   $("tm").querySelector("span").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
   $("tm").classList.toggle("low",state==="play"&&s<=10);
@@ -178,14 +178,15 @@ function pick(a,btn){
   if(state!=="play"||lock)return;lock=true;
   const ok=a===cur[0];
   if(ok){
-    const sp=Math.max(0,5-Math.floor((Date.now()-qAt)/1000)),sb=Math.min(streak,5),g=10+sp+sb;
-    score+=g;right++;streak++;btn.classList.add("ok");fb(`Elementary! +${g}  🔥${streak}`,"#9be3a6");stamp("ELEMENTARY!",true);
+    const g=10;
+    score+=g;right++;streak++;btn.classList.add("ok");fb(`Elementary! +${g}`,"#9be3a6");stamp("ELEMENTARY!",true);
     GS.play("correct");if(streak%5===0)GS.playIn(.25,"bell");
   }else{
     score=Math.max(0,score-3);wrong++;streak=0;btn.classList.add("no");fb(`Not quite, Watson. It was ${cur[0]}  −3`,"#ffb3a8");stamp("NOT QUITE",false);
     [...$("opts").children].forEach(b=>{if(b.dataset.a===cur[0])b.classList.add("ok")});
     GS.play("wrong");
   }
+  if(right>=TARGET){bonus=Math.max(0,Math.floor((endAt-Date.now())/1000));score+=bonus;finish();return}
   hud();setTimeout(()=>{if(state==="play")next()},ok?650:1100);
 }
 $("skip").onclick=()=>{if(state!=="play"||lock)return;score=Math.max(0,score-2);skipped++;streak=0;GS.play("click");hud();next()};
@@ -193,7 +194,7 @@ addEventListener("keydown",e=>{const i="1234".indexOf(e.key);if(i>-1&&state==="p
 
 function play(){
   name=GameCommon.id;
-  score=streak=right=wrong=skipped=0;queue=[];hist=[];caseNo=0;lastTick=-1;state="play";startAt=Date.now();endAt=startAt+DUR;
+  score=streak=right=wrong=skipped=bonus=0;queue=[];hist=[];caseNo=0;lastTick=-1;state="play";startAt=Date.now();endAt=startAt+DUR;
   $("ov").classList.add("hide");next();hud();
   GS.unlock();GS.play("start");GS.music("sherlock");
   clearInterval(timer);timer=setInterval(()=>{hud();if(Date.now()>=endAt)finish()},200);
@@ -205,7 +206,7 @@ function finish(){
   last={name,score,right,acc:tot?Math.round(right/tot*100):0};
   board.push(last);board.sort((a,b)=>b.score-a.score||b.right-a.right);
   GS.play(right>=8?"win":"timeup");
-  panel(true);GameCommon.end(score);
+  panel(true);GameCommon.end(score,score+(bonus?" (+"+bonus+" time bonus)":""));
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function table(){
@@ -217,13 +218,13 @@ function table(){
 function panel(over){
   const p=$("panel");
   if(over){
-    p.innerHTML=`<h2>Case closed, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} solved · ${wrong} wrong · ${skipped} passed. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
+    p.innerHTML=`<h2>Case closed, ${esc(name)}!</h2><p>Score <b>${score}</b> · ${right} solved · ${wrong} wrong · ${skipped} passed${bonus?", +"+bonus+" time bonus":""}. Best on this device: <b>${esc(board[0].name)}</b> (${board[0].score}).</p>${table()}
     <button class="go" id="go">Next detective ▶</button>
     <button class="alt" id="rs">🏠 Return home</button>`;
     $("rs").onclick=()=>GameCommon.goHome();
   }else{
-    p.innerHTML=`<h2>A new case awaits</h2><p>Each emoji clue points to a term from our tools and apps. Pick the right answer. 1 minute, highest score wins.</p>
-    <p><b>+10</b> per correct answer, up to <b>+5</b> speed bonus (answer within 5 seconds) and up to <b>+5</b> streak bonus · <b>−3</b> wrong · <b>−2</b> pass.</p>
+    p.innerHTML=`<h2>A new case awaits</h2><p>Each emoji clue points to a term from our tools and apps. Pick the right answer. Solve 15 cases within 1 minute. Highest score wins.</p>
+    <p><b>+10</b> per correct answer · <b>−3</b> wrong · <b>−2</b> pass · <b>+1</b> per second left if you solve all 15.</p>
     <button class="go" id="go">Take the case ▶</button>${table()}`;
   }
   $("go").onclick=()=>GameCommon.begin(play);$("ov").classList.remove("hide");

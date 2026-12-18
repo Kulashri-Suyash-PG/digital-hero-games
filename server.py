@@ -42,16 +42,14 @@ ADMIN_SESSION_HOURS = 8
 #   par     the score that counts as 100% of that game in the Total (if somebody beats it, the best score
 #           becomes 100% instead). Raise/lower it to make totals harder/easier to max out.
 #
-#   Every game lasts 1 minute.
-#   Data Word Hunt: 0-9 words
-#   Emoji Decoder : max 20 per answer (10 + 5 speed + 5 streak); the game waits 350 ms after a correct
-#                   answer, so at most 171 answers in 60 s  ->  171 * 20 = 3420
-#   Treasure Hunt : +10 per correct answer. A wrong answer adds a gate, so with a gate every ~1.5 s at the
-#                   very best, at most about 40 answers in 60 s  ->  max 400
+#   Every game lasts 1 minute. +10 per correct, -3 per wrong (never below 0), +1 per second left on finishing early.
+#   Data Word Hunt: 9 words            ->  max 90 + 60 = 150
+#   Emoji Decoder : 15 cases to solve  ->  max 150 + 60 = 210 (cannot finish in under 9 s)
+#   Treasure Hunt : a wrong answer adds a gate; at most about 40 answers  ->  max 400 + 60 = 460
 GAMES = {
-    "Treasure Hunt":  {"max": 400,  "min_sec": 0,  "par": 60, "tiebreak": "Last correct"},
-    "Data Word Hunt": {"max": 9,    "min_sec": 0,  "par": 9, "tiebreak": "Last find"},
-    "Emoji Decoder":  {"max": 3420, "min_sec": 55, "par": 300},
+    "Treasure Hunt":  {"max": 460, "min_sec": 0, "par": 90,  "tiebreak": "Last correct"},
+    "Data Word Hunt": {"max": 150, "min_sec": 0, "par": 110, "tiebreak": "Last find"},
+    "Emoji Decoder":  {"max": 210, "min_sec": 9, "par": 180},
 }
 FIRST_ID, LAST_3_DIGIT, LAST_ID = 101, 999, 9999   # random IDs 101-999, then 1000-9999
 HOME_PAGE = "Data_Playground_Landing_Page.html"
@@ -278,9 +276,16 @@ def api_finish(b):
             "completed = 1, updated_at = datetime('now','localtime') "
             "WHERE player_id = ? AND game = ? AND completed = 0", (score, tb, secs, pid, game))
         con.commit()
-        return {"ok": True}
+        return {"ok": True, "all_done": all_games_done(con, pid)}
     finally:
         con.close()
+
+def all_games_done(con, pid):
+    """True when this player has completed every game and has not given feedback yet."""
+    done = {r[0] for r in con.execute("SELECT game FROM scores WHERE player_id = ? AND completed = 1", (pid,))}
+    if not set(GAMES) <= done:
+        return False
+    return not con.execute("SELECT 1 FROM feedback WHERE player_id = ?", (pid,)).fetchone()
 
 def api_progress(b):
     """Called by the game page every few seconds (and once more when the window closes, final=true).
@@ -463,10 +468,22 @@ def api_admin_delete_score(b):
     finally:
         con.close()
 
+def api_admin_delete_feedback(b):
+    try: fid = int(b.get("feedback_id"))
+    except (TypeError, ValueError): raise Err(400, "bad_feedback", "Unknown feedback entry.")
+    con = db()
+    try:
+        n = con.execute("DELETE FROM feedback WHERE feedback_id = ?", (fid,)).rowcount
+        con.commit()
+        return {"deleted": n}
+    finally:
+        con.close()
+
 POST_ROUTES = {"/api/register": api_register, "/api/feedback": api_feedback,
                "/api/start": api_start, "/api/finish": api_finish, "/api/progress": api_progress}
 ADMIN_POST = {"/api/admin/reset": api_admin_reset, "/api/admin/delete_score": api_admin_delete_score,
-              "/api/admin/group_save": api_admin_group_save, "/api/admin/group_delete": api_admin_group_delete}
+              "/api/admin/group_save": api_admin_group_save, "/api/admin/group_delete": api_admin_group_delete,
+              "/api/admin/delete_feedback": api_admin_delete_feedback}
 
 # ------------------------------------- HTTP ----------------------------------------
 class Handler(BaseHTTPRequestHandler):

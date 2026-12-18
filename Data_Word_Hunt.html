@@ -73,23 +73,33 @@ th{font:900 11px Georgia,serif;color:#7b5a24;text-transform:uppercase;letter-spa
 tr.me td{font-weight:900;color:#a04a06}
 .row{display:flex;gap:8px}.row button{flex:1}
 @media(max-width:700px){#play{flex-direction:column}#words{flex:none;flex-direction:row;flex-wrap:wrap;position:static;width:100%}#words::before{flex:0 0 100%}}
+/* title, time and boulder stay pinned on top, above any decoration, even when the page scrolls */
+#hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:8;display:flex;flex-direction:column;gap:8px;padding:8px 0;background:var(--dusk)}
+main{padding-top:6px}
+@media(min-width:701px){main{max-width:1000px}#play{justify-content:center}#words{top:140px}#grid{max-width:720px}
+ .c{aspect-ratio:auto;height:clamp(23px,calc((100vh - 205px)/14),48px);font-size:clamp(14px,2.7vh,21px)}}
+@media(max-width:700px){main{padding-left:6px;padding-right:6px}#grid{gap:2px;padding:4px}}
+@media(max-width:700px){.tag{display:none}}
 @media(prefers-reduced-motion:reduce){.torch,#boulder,.pill.low,.track.rumble{animation:none}}
 </style>
 </head>
 <body>
 <div class="torch l">🔥</div><div class="torch r">🔥</div>
 <main>
+  <div id="hud">
   <div class="top">
     <div class="brand">
       <div class="relic">🏺</div>
       <div><h1>Temple of Lost Words</h1><p class="tag">Recover the relics before the boulder arrives</p></div>
     </div>
     <div class="stats">
+      <div class="pill" id="pts"><small>Score</small><span>0</span></div>
       <div class="pill" id="sc"><small>Found</small><span>0/9</span></div>
       <div class="pill" id="tm"><small>Time</small><span>1:00</span></div>
     </div>
   </div>
   <div class="track" id="track"><span id="boulder">🪨</span><span class="lbl">the boulder is rolling…</span><span class="runner">🤠</span></div>
+  </div>
   <div id="play"><div id="words"></div><div id="grid"></div></div>
   <div class="legend">Drag across the glyphs: left→right, top→bottom or diagonally down-right. Words are never backwards.</div>
 
@@ -101,13 +111,12 @@ tr.me td{font-weight:900;color:#a04a06}
 const GS=window.GameSound||{play(){},playIn(){},music(){},mount(){},unlock(){}};
 GameCommon.init({
  "game": "Data Word Hunt",
- "video": "videos/data-word-hunt.mp4",
- "scoreLabel": "Words found",
+ "scoreLabel": "Score",
  "rules": [
   "<b>9 relics</b> (words from our tools and apps) are hidden in the glyph grid. The scroll beside the grid shows what to find.",
   "Drag across letters in a straight line: <b>left to right</b>, <b>top to bottom</b> or <b>diagonally from top-left to bottom-right</b>. No backwards words.",
   "A found word turns into a gem in the grid and is crossed off the list. The grid is <b>reshuffled for every player</b>.",
-  "Find as many as you can within <b>1 minute</b> before the boulder arrives. Your score is the <b>number of words found</b>; ties go to the faster last find."
+  "Find as many as you can within <b>1 minute</b> before the boulder arrives. <b>+10</b> per word found, <b>−3</b> per wrong selection (3 or more letters). Find all 9 early and get <b>+1 per second left</b>. Ties go to the faster last find."
  ]
 });
 const N=14, DUR=60000; /* 14 columns so MICROSOFT FORMS (14) and POWER AUTOMATE (13) fit */
@@ -121,6 +130,8 @@ const GROUPS=[
  [["PROFICY","PROFICY"],["MYROUTES","MY ROUTES"],["ACTIVITIES","ACTIVITIES"],["ALARMS","ALARMS"]]
 ];
 const COUNT=9;
+let wrong=0,bonus=0;
+const points=()=>Math.max(0,found.size*10-wrong*3)+bonus; /* +10 per word, -3 per wrong selection, +1 per second left */
 const COLORS=["SQL","BI","DS","AI"];
 const DIRS=[[0,1],[1,0],[1,1]]; /* left→right, top→bottom, diagonal top-left→bottom-right */
 /* fresh random word set: one word per topic first, no word hidden inside another */
@@ -182,7 +193,8 @@ const cellEl=(r,c)=>document.getElementById("grid").children[r*N+c];
 
 function hud(){
   document.querySelector("#sc span").textContent=found.size+"/"+words.length;
-  GameCommon.progress&&GameCommon.progress(found.size,found.size?lastFind:null);
+  document.querySelector("#pts span").textContent=points();
+  GameCommon.progress&&GameCommon.progress(points(),found.size?lastFind:null);
   const left=state==="play"?Math.max(0,endAt-Date.now()):DUR;
   const s=Math.ceil(left/1000);
   const tm=document.getElementById("tm");
@@ -230,7 +242,7 @@ function release(){
     sel=[];draw();
     GS.play("whip");GS.playIn(.1,"found");
     if(found.size===words.length)finish();
-  }else{sel=[];paintSel();if(longTry&&state==="play")GS.play("thud")}
+  }else{sel=[];paintSel();if(longTry&&state==="play"&&!words.some(o=>o.w===str)){wrong++;GS.play("thud");hud()}}
 }
 grd.addEventListener("pointerup",release);
 grd.addEventListener("pointercancel",release);
@@ -243,7 +255,7 @@ function tick(){
 function play(){
   name=GameCommon.id;
   build(); /* brand-new random grid for every player / every start */
-  state="play";found=new Map();sel=[];start=null;lastFind=0;lastTick=-1;draw();
+  state="play";wrong=0;bonus=0;found=new Map();sel=[];start=null;lastFind=0;lastTick=-1;draw();
   startAt=Date.now();endAt=startAt+DUR;
   document.getElementById("ov").classList.add("hide");
   clearInterval(timer);timer=setInterval(tick,200);hud();
@@ -251,30 +263,31 @@ function play(){
 }
 function finish(){
   if(state!=="play")return;
+  if(found.size===words.length)bonus=Math.max(0,Math.floor((endAt-Date.now())/1000));
   state="over";clearInterval(timer);hud();GS.music(null);
-  board.push({name,n:found.size,t:lastFind});
-  board.sort((a,b)=>b.n-a.n||a.t-b.t);
+  board.push({name,n:found.size,s:points(),t:lastFind});
+  board.sort((a,b)=>b.s-a.s||a.t-b.t);
   const all=found.size===words.length;
   GS.play(all?"win":found.size>=5?"chest":"timeup");
-  showPanel(true);GameCommon.end(found.size,found.size+" / "+words.length,found.size?lastFind:null);
+  showPanel(true);GameCommon.end(points(),points()+" · "+found.size+"/"+words.length+" words"+(bonus?" · +"+bonus+" time bonus":""),found.size?lastFind:null);
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function table(){
   if(!board.length)return"";
   const fmt=t=>t?(t/1000).toFixed(1)+"s":"–";
-  const rank=b=>1+board.filter(x=>x.n>b.n||(x.n===b.n&&x.t<b.t)).length;
-  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Explorer</th><th>Words</th><th>Last find</th></tr>`+
-   board.map((b,i)=>`<tr class="${state==="over"&&b.name===name&&b.n===found.size&&b.t===lastFind?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.n}/${words.length}</td><td>${fmt(b.t)}</td></tr>`).join("")+`</table>`;
+  const rank=b=>1+board.filter(x=>x.s>b.s||(x.s===b.s&&x.t<b.t)).length;
+  return `<p style="font-size:12px">This device only, since the page was loaded. The official standings are on the organiser's dashboard.</p><table><tr><th>#</th><th>Explorer</th><th>Score</th><th>Words</th><th>Last find</th></tr>`+
+   board.map((b,i)=>`<tr class="${state==="over"&&b.name===name&&b.s===points()&&b.t===lastFind?"me":""}"><td>${rank(b)===1?"🏆":rank(b)}</td><td>${esc(b.name)}</td><td>${b.s}</td><td>${b.n}/${words.length}</td><td>${fmt(b.t)}</td></tr>`).join("")+`</table>`;
 }
 function showPanel(over){
   const p=document.getElementById("panel");
   if(over){
     const w=board[0];
-    p.innerHTML=`<h2>${found.size===words.length?"Every relic recovered":"The boulder got you"}, ${esc(name)}!</h2><p>You found <b>${found.size}</b> of ${words.length} words. Best on this device: <b>${esc(w.name)}</b> with ${w.n}. Ties are broken by whoever found their last word faster (saved to the dashboard too).</p>${table()}
+    p.innerHTML=`<h2>${found.size===words.length?"Every relic recovered":"The boulder got you"}, ${esc(name)}!</h2><p>Score <b>${points()}</b>: ${found.size} of ${words.length} words, ${wrong} wrong${bonus?", +"+bonus+" time bonus":""}. Best on this device: <b>${esc(w.name)}</b> with ${w.s}. Ties are broken by whoever found their last word faster (saved to the dashboard too).</p>${table()}
     <div class="row"><button class="go" id="go">Next explorer ▶</button></div>
     <div class="row"><button class="alt" id="nw">🏠 Return home</button></div>`;
   }else{
-    p.innerHTML=`<h2>Find the hidden relics</h2><p>9 words from our tools and apps are hidden in a fresh, random glyph grid. You have <b>1 minute</b> before the boulder arrives. Most words wins.</p>
+    p.innerHTML=`<h2>Find the hidden relics</h2><p>9 words from our tools and apps are hidden in a fresh, random glyph grid. You have <b>1 minute</b> before the boulder arrives. <b>+10</b> per word, <b>−3</b> per wrong selection, and <b>+1</b> per second left if you find all 9. Highest score wins.</p>
     <button class="go" id="go">Enter the temple ▶</button>${table()}`;
   }
   document.getElementById("go").onclick=()=>GameCommon.begin(play);
@@ -287,4 +300,3 @@ build();showPanel(false);
 </script>
 </body>
 </html>
-```[cite: 4]

@@ -4,8 +4,8 @@
    Every game page loads this file with:  <script src="game-common.js"></script>
    and then only describes itself:
 
-     GameCommon.init({ game, rules, video, scoreLabel })
-     GameCommon.begin(startFn)  -> Player ID popup -> rules + video popup -> startFn()
+     GameCommon.init({ game, rules, scoreLabel })
+     GameCommon.begin(startFn)  -> Player ID popup -> rules popup -> startFn()
      GameCommon.progress(score, tiebreak) -> tell the server the LATEST score (+ optional tie-break, smaller wins)
      GameCommon.end(score, display, tiebreak) -> result popup (score + time played), saves the score
      GameCommon.isActive()      -> true while a player's attempt is running (the landing page asks before closing)
@@ -26,7 +26,7 @@
   var HOME_PAGE = "Data_Playground_Landing_Page.html";
   /* -------------------------------------------------------------------------------------- */
 
-  var cfg = { game: "Game", rules: [], video: "", scoreLabel: "Score" };
+  var cfg = { game: "Game", rules: [], scoreLabel: "Score" };
   var session = null, busy = false, beat = null;
 
   var esc = function (s) {
@@ -78,8 +78,6 @@
       ".gc-card button.gc-btn.danger{background:#dc2626}" +
       ".gc-card button.gc-btn:disabled{opacity:.5;cursor:not-allowed}" +
       ".gc-card ol{margin:0 0 14px;padding-left:20px;color:var(--i)}.gc-card li{margin:6px 0;font-size:14px}" +
-      ".gc-vid{width:100%;max-height:240px;border-radius:12px;background:#000;display:block;margin:0 0 14px}" +
-      ".gc-vidph{border:1px dashed var(--l);border-radius:12px;padding:26px 12px;text-align:center;color:var(--m);font-size:13px;margin:0 0 14px}" +
       ".gc-res{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 12px}" +
       ".gc-res div{border:1px solid var(--l);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--m);text-transform:uppercase;font-weight:600}" +
       ".gc-res b{display:block;margin-top:2px;font-size:20px;color:var(--i);text-transform:none;word-break:break-word}" +
@@ -152,24 +150,14 @@
   function showRules() {
     return new Promise(function (resolve) {
       var rules = (cfg.rules || []).map(function (r) { return "<li>" + r + "</li>"; }).join("");
-      var media = cfg.video
-        ? '<video class="gc-vid" id="gc-vid" controls playsinline preload="metadata" src="' + esc(cfg.video) + '"></video>'
-        : '<div class="gc-vidph">🎬 Sample video coming soon</div>';
       var ov = modal(
-        "<h2>How to play: " + esc(cfg.game) + "</h2><ol>" + rules + "</ol>" + media +
+        "<h2>How to play: " + esc(cfg.game) + "</h2><ol>" + rules + "</ol>" +
         '<div class="gc-err" id="gc-err"></div>' +
         '<div class="gc-row"><button class="gc-btn" id="gc-go">Close &amp; start game ▶</button></div>'
       );
-      var v = ov.querySelector("#gc-vid"), go = ov.querySelector("#gc-go"), err = ov.querySelector("#gc-err");
-      if (v) v.addEventListener("error", function () {
-        var ph = document.createElement("div");
-        ph.className = "gc-vidph";
-        ph.innerHTML = "🎬 Sample video coming soon";
-        v.replaceWith(ph);
-      });
+      var go = ov.querySelector("#gc-go"), err = ov.querySelector("#gc-err");
       go.onclick = function () {
         go.disabled = true; err.textContent = "";
-        if (v) { try { v.pause(); } catch (e) {} }
         resolve({ ov: ov, err: err, go: go });
       };
     });
@@ -252,13 +240,40 @@
       '<div id="gc-save"><p class="gc-status" style="color:var(--m)">Saving your score…</p></div>' +
       '<div class="gc-row"><button class="gc-btn" id="gc-close">OK</button></div>'
     );
-    ov.querySelector("#gc-close").onclick = function () { ov.remove(); };
+    var btn = ov.querySelector("#gc-close"), timer = null;
+    btn.onclick = function () { ov.remove(); if (api.feedbackDue) openFeedback(); };
     var box = ov.querySelector("#gc-save");
     var body = { player_id: s.id, game: s.game, score: Number(score), time_played_sec: secs };
     if (tiebreak != null && isFinite(Number(tiebreak))) body.tiebreak_ms = Math.round(Number(tiebreak));
     call("POST", "/api/finish", body)
-      .then(function () { box.innerHTML = '<p class="gc-status">✅ Your score has been recorded.</p>'; })
+      .then(function (d) {
+        box.innerHTML = '<p class="gc-status">✅ Your score has been recorded.</p>';
+        if (!d.all_done) return;
+        /* all games completed: open the feedback page (at once if the popup was already closed) */
+        api.feedbackDue = s.id;
+        if (!ov.isConnected) { openFeedback(); return; }
+        var left = 5, note = document.createElement("p");
+        var say = function () { note.textContent = "🎉 You have played all the games! Feedback opens in " + left + " s."; };
+        say(); box.appendChild(note);
+        btn.textContent = "Give feedback now";
+        timer = setInterval(function () {
+          if (!ov.isConnected) { clearInterval(timer); return; }
+          if (--left > 0) { say(); return; }
+          clearInterval(timer); ov.remove(); openFeedback();
+        }, 1000);
+      })
       .catch(function (e) { box.innerHTML = '<div class="gc-warn">⚠️ Your score could not be saved: ' + esc(e.message) + " Please tell the organiser.</div>"; });
+  }
+
+  /* Inside the landing page the feedback form opens over it, so full screen is not lost. */
+  function openFeedback() {
+    var id = api.feedbackDue;
+    if (!id) return;
+    api.feedbackDue = "";
+    try {
+      if (window.parent !== window && window.parent.openFeedback) { window.parent.openFeedback(id); return; }
+    } catch (e) {}
+    window.location.href = "feedback.html?player_id=" + encodeURIComponent(id);
   }
 
   function goHome() {
@@ -340,7 +355,7 @@
   }
 
   var api = {
-    init: init, begin: begin, end: end, progress: progress, isActive: isActive, release: release, goHome: goHome, id: "",
+    init: init, begin: begin, end: end, progress: progress, isActive: isActive, release: release, goHome: goHome, id: "", feedbackDue: "",
     players: { generate: generateId }
   };
   window.GameCommon = api;

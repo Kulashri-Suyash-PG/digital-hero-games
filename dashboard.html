@@ -379,14 +379,32 @@ window.addEventListener("error",function(e){var w=document.getElementById("warn"
       $("fb-dl-inline").onclick=function(){download(feedbackSheets,"Data_Playground_Feedback")};
       return;
     }
-    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Event Rating</th><th>Suggestions</th><th>Submitted</th></tr></thead><tbody>';
+    h+='<div class="wrap"><table><thead><tr><th>Player ID</th><th>Event Rating</th><th>Suggestions</th><th>Submitted</th><th></th></tr></thead><tbody>';
     list.forEach(function(f){
       h+='<tr><td class="id">'+esc(f.player_id)+'</td><td><span style="font-size:18px;margin-right:6px">'+esc(f.emoji||"")+'</span><b>'+esc(f.rating_label||f.rating)+'</b> <span class="muted">('+esc(f.rating)+'/5)</span></td>'+
         '<td class="sug-cell">'+(f.suggestions?esc(f.suggestions):'<span class="muted">–</span>')+'</td>'+
-        '<td class="muted">'+esc(f.submitted_at)+'</td></tr>';
+        '<td class="muted">'+esc(f.submitted_at)+'</td>'+
+        '<td><button class="x danger fb-del" data-id="'+esc(f.feedback_id)+'" title="Delete this feedback" aria-label="Delete feedback from player '+esc(f.player_id)+'">🗑 Delete</button></td></tr>';
     });
     $("v-feedback").innerHTML=h+'</tbody></table></div>';
     $("fb-dl-inline").onclick=function(){download(feedbackSheets,"Data_Playground_Feedback")};
+    document.querySelectorAll("#v-feedback .fb-del").forEach(function(b){
+      b.onclick=function(){
+        var f=list.filter(function(x){return String(x.feedback_id)===b.dataset.id})[0];
+        if(f)openFeedbackDelete(f);
+      };
+    });
+  }
+  function openFeedbackDelete(f){
+    $("rs-body").className="";
+    $("rs-body").innerHTML='<h2>🗑 Delete feedback</h2><p>Permanently delete the feedback from player <b>'+esc(f.player_id)+'</b> ('+esc(f.emoji||"")+' '+esc(f.rating_label||f.rating)+')?</p><div id="rs-err"></div><div class="rrow"><button id="rs-cancel">Cancel</button><button id="rs-go" class="danger">Delete feedback</button></div>';
+    $("rs").classList.remove("hide");
+    $("rs-cancel").onclick=function(){$("rs").classList.add("hide")};
+    $("rs-go").onclick=function(){
+      $("rs-go").disabled=true;
+      req("POST","/api/admin/delete_feedback",{feedback_id:f.feedback_id}).then(function(){return load().catch(function(){})})
+        .then(function(){$("rs").classList.add("hide");toast("Feedback deleted")}).catch(function(e){$("rs-go").disabled=false;resetFail(e,$("rs-err"))});
+    };
   }
 
   /* ---------------------------------------------------------------- groups */

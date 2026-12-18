@@ -125,7 +125,7 @@ button:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
     <aside class="side">
       <div class="trek"><span id="trek">Ready to enter the forest.</span><div class="bar"><i id="bar"></i></div></div>
       <div class="card" id="card"><p class="idle">Your gate question will appear here. Each gate asks about a different topic.</p></div>
-      <div class="tips">Right answer: the gate opens and you score. Wrong answer: no score, the gate still opens, but the maze grows by one more gate.</div>
+      <div class="tips">Right answer: the gate opens and you score. Wrong answer: −3 points, the gate still opens, but the maze grows by one more gate.</div>
     </aside>
   </div>
 </main>
@@ -142,7 +142,7 @@ button:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
 const W=6, B=3;          /* maze is 6 cells wide; every gate sits in its own 6x3-cell block of the maze */
 const START_GATES=5;     /* questions needed to finish the maze at the start */
 const DUR=60000;         /* the whole game lasts 60 seconds */
-const PTS=10;            /* points for a correct answer (wrong answers never score) */
+const PTS=10;            /* points for a correct answer (a wrong answer costs 3) */
 const SPEED=10;          /* walking speed in tiles per second */
 
 /* The 7 topic categories used across the event. Every gate asks about a different one. */
@@ -461,7 +461,7 @@ async function answer(i){
     score+=PTS;correct++;lastCorrect=Date.now()-t0;floatText("+"+PTS,"#a8f08c");GS.play("correct");
     fb("Correct! The gate swings open.","good");
   }else{
-    wrong++;appendBlock();GS.play("wrong");GS.playIn(.3,"grow");
+    wrong++;score=Math.max(0,score-3);floatText("−3","#ffb3a8");appendBlock();GS.play("wrong");GS.playIn(.3,"grow");
     fb("Not quite. No points, and the forest grew one more gate.","bad");toast("The maze grew: +1 gate");
   }
   crossed++;hud();GC.progress(score,lastCorrect);
@@ -522,13 +522,14 @@ function finish(reason){
   if(!playing)return;
   playing=false;mover=null;heroEl.classList.remove("walking");hud();GS.music(null);
   const won=reason==="treasure",ms=Date.now()-t0;
+  const bonus=won?Math.max(0,Math.floor((DUR-ms)/1000)):0;score+=bonus;$("sc").textContent=score; /* +1 per second left */
   lastRes={name:playerName,score,correct,won,ms:won?ms:DUR};
   board.push(lastRes);board.sort((a,b)=>b.score-a.score||a.ms-b.ms);
   $("card").innerHTML=`<div class="q">${won?"Treasure found!":"Time’s up!"}</div><p class="idle">${won?"You crossed the whole forest maze.":"The forest closed in before you reached the chest."} You answered <b>${correct}</b> correctly for <b>${score}</b> points.</p>`;
   $("trek").textContent=won?"Treasure found.":"Time’s up.";
   GS.play(won?"win":"timeup");
   panel(true);
-  GC.end(score,correct+" correct"+(won?" · treasure found":""),lastCorrect);
+  GC.end(score,score+" · "+correct+" correct"+(won?" · treasure found · +"+bonus+" time bonus":""),lastCorrect);
 }
 
 /* ---- start / result panel ---- */
@@ -549,8 +550,8 @@ function panel(over){
   }else{
     p.innerHTML=`<h2>Cross the forest maze</h2>
     <ul><li>Walk the trail to the treasure chest. <b>${START_GATES} gates</b> block the way, and each asks one multiple-choice question from a <b>different topic</b>.</li>
-    <li><b>Correct:</b> the gate opens and you score <b>${PTS}</b> points.</li>
-    <li><b>Wrong:</b> no points. The gate still opens, but the maze grows and <b>one more gate</b> is added at the end.</li>
+    <li><b>Correct:</b> the gate opens and you score <b>${PTS}</b> points. Reach the chest early for <b>+1 per second left</b>.</li>
+    <li><b>Wrong:</b> <b>−3</b> points. The gate still opens, but the maze grows and <b>one more gate</b> is added at the end.</li>
     <li>You have <b>1 minute</b> in total. Keys 1 to 4 pick an answer.</li></ul>
     <button class="go" id="go">Start ▶</button>${table()}`;
   }
@@ -558,11 +559,12 @@ function panel(over){
 }
 
 GC.init({
-  game:"Treasure Hunt",video:"videos/treasure-hunt.mp4",scoreLabel:"Score",
+  game:"Treasure Hunt",scoreLabel:"Score",
   rules:[
    "Walk the forest trail to the treasure chest. <b>"+START_GATES+" gates</b> block the way, and each asks a multiple-choice question from a <b>different topic</b>.",
    "A <b>correct</b> answer opens the gate and scores <b>"+PTS+" points</b>.",
-   "A <b>wrong</b> answer scores nothing. The gate still opens, but the maze grows and <b>one more question</b> is added.",
+   "Reach the chest before the minute ends and get <b>+1 point per second left</b>.",
+   "A <b>wrong</b> answer costs <b>3 points</b>. The gate still opens, but the maze grows and <b>one more question</b> is added.",
    "You have <b>1 minute</b> in total. Reach the chest to win. Keys 1 to 4 pick an answer."
   ]
 });

@@ -204,6 +204,21 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
     if (savedId) pidInput.value = savedId;
   } catch (e) {}
 
+  const urlId = new URLSearchParams(location.search).get("player_id");
+  if (urlId) pidInput.value = urlId;
+
+  /* shown over the landing page: close the overlay instead of loading pages inside it */
+  if (window.parent !== window) {
+    fsBtn.style.display = "none";
+    document.getElementById("anotherBtn").style.display = "none";
+    document.querySelectorAll('a[href="Data_Playground_Landing_Page.html"]').forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.parent.postMessage({ type: "dp-close-game" }, "*");
+      });
+    });
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     msg.textContent = "";
